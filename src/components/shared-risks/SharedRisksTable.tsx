@@ -216,33 +216,19 @@ const SharedRisksTable: React.FC<SharedRisksTableProps> = ({ risks, onRiskDelete
     ).join(', ');
   };
 
-  // Helper function to render mitigation measures with truncation
-  const renderMitigationMeasures = (mitigation: string, risk: Risk) => {
-    const maxLength = 100;
-    const isTruncated = mitigation.length > maxLength;
-    const truncatedText = isTruncated ? mitigation.substring(0, maxLength) + '...' : mitigation;
-
-    return (
-      <div className="space-y-2">
-        <div className="text-sm">
-          <span className="font-semibold text-black">Mitigation:</span>
-          <span className="text-black ml-1">
-            {truncatedText}
-          </span>
-        </div>
-        {isTruncated && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => handleViewRisk(risk)}
-            className="text-xs"
-          >
-            View More
-          </Button>
-        )}
-      </div>
-    );
-  };
+  // Mitigation measures (and their per-org tracking status) are shown in
+  // full in the View Risk modal, so the table just links there instead of
+  // repeating a truncated preview of the raw text in every row.
+  const renderMitigationMeasures = (risk: Risk) => (
+    <Button
+      variant="outline"
+      size="sm"
+      onClick={() => handleViewRisk(risk)}
+      className="text-xs"
+    >
+      View
+    </Button>
+  );
 
   // Helper function to calculate risk ranking
   const calculateRiskRanking = (likelihood: string, severity: string) => {
@@ -398,9 +384,7 @@ const SharedRisksTable: React.FC<SharedRisksTableProps> = ({ risks, onRiskDelete
                             </div>
                           </td>
                           <td className="px-3 sm:px-6 py-3 sm:py-4">
-                            <div className="max-w-[200px]">
-                              {renderMitigationMeasures(risk.mitigationMeasures || '', risk)}
-                            </div>
+                            {renderMitigationMeasures(risk)}
                           </td>
                           <td className="px-3 sm:px-6 py-3 sm:py-4 whitespace-nowrap">
                             {isTriggered ? (
@@ -480,13 +464,11 @@ const SharedRisksTable: React.FC<SharedRisksTableProps> = ({ risks, onRiskDelete
                     <span className="text-black ml-1">{renderConsortiumNames(risk.consortium)}</span>
                   </div>
                   
-                  <div className="text-sm">
+                  <div className="text-sm flex items-center gap-2">
                     <span className="font-semibold text-black">Mitigation:</span>
-                    <div className="text-black mt-1">
-                      {(risk.mitigationMeasures || '').length > 100 ? (risk.mitigationMeasures || '').substring(0, 100) + '...' : (risk.mitigationMeasures || '')}
-                    </div>
+                    {renderMitigationMeasures(risk)}
                   </div>
-                  
+
                   <div className="flex gap-2">
                     <Button variant="outline" size="sm" onClick={() => handleViewRisk(risk)} className="flex-1">
                       View Details
