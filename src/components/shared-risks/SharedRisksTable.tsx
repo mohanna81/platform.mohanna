@@ -41,6 +41,7 @@ const SharedRisksTable: React.FC<SharedRisksTableProps> = ({ risks, onRiskDelete
   const [mitigationSuccess, setMitigationSuccess] = useState(0);
   const [closing, setClosing] = useState(false);
   const [viewModalOpen, setViewModalOpen] = useState(false);
+  const [viewModalSection, setViewModalSection] = useState<'full' | 'mitigation'>('full');
   const [selectedRisk, setSelectedRisk] = useState<Risk | null>(null);
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
   const [trackingData, setTrackingData] = useState<MitigationTracking[]>([]);
@@ -164,8 +165,9 @@ const SharedRisksTable: React.FC<SharedRisksTableProps> = ({ risks, onRiskDelete
     setMitigationSuccess(0);
   };
 
-  const handleViewRisk = (risk: Risk) => {
+  const handleViewRisk = (risk: Risk, section: 'full' | 'mitigation' = 'full') => {
     setSelectedRisk(risk);
+    setViewModalSection(section);
     setViewModalOpen(true);
     setTrackingData([]);
     setTrackingLoading(true);
@@ -179,6 +181,7 @@ const SharedRisksTable: React.FC<SharedRisksTableProps> = ({ risks, onRiskDelete
     setViewModalOpen(false);
     setSelectedRisk(null);
     setTrackingData([]);
+    setViewModalSection('full');
   };
 
   // Read-only — the latest tracking entry for this organization/measure.
@@ -242,7 +245,7 @@ const SharedRisksTable: React.FC<SharedRisksTableProps> = ({ risks, onRiskDelete
     <Button
       variant="outline"
       size="sm"
-      onClick={() => handleViewRisk(risk)}
+      onClick={() => handleViewRisk(risk, 'mitigation')}
       className="text-xs"
     >
       View
@@ -402,7 +405,10 @@ const SharedRisksTable: React.FC<SharedRisksTableProps> = ({ risks, onRiskDelete
                             </span>
                           </td>
                           <td className="px-3 sm:px-6 py-3 sm:py-4">
-                            <div className="max-w-[150px] text-black text-xs sm:text-sm truncate">
+                            <div
+                              className="max-w-[150px] text-black text-xs sm:text-sm truncate cursor-default"
+                              title={renderConsortiumNames(risk.consortium)}
+                            >
                               {renderConsortiumNames(risk.consortium)}
                             </div>
                           </td>
@@ -536,9 +542,44 @@ const SharedRisksTable: React.FC<SharedRisksTableProps> = ({ risks, onRiskDelete
 
       {/* View Risk Modal */}
       {selectedRisk && (
-        <Modal isOpen={viewModalOpen} onClose={handleCloseViewModal} title="Risk Details" size="2xl" showCloseButton>
+        <Modal isOpen={viewModalOpen} onClose={handleCloseViewModal} title={viewModalSection === 'mitigation' ? 'Mitigation Measures' : 'Risk Details'} size="2xl" showCloseButton>
           <div className="space-y-4 text-gray-900">
 
+          {viewModalSection === 'mitigation' ? (
+            <>
+              {/* Focused mitigation view, opened from the "View" button in
+                  the Mitigation column -- just the title and the response
+                  measures, with a way down to the full risk if they want
+                  it, instead of the whole Risk Details view every time. */}
+              <h2 className="text-lg font-bold text-gray-900">{selectedRisk.title}</h2>
+
+              <div className="w-full">
+                <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">Response Measures</p>
+                <div className="space-y-3">
+                  {[
+                    { label: 'Mitigation', value: selectedRisk.mitigationMeasures, icon: '🛡️', accent: 'border-l-green-400' },
+                    { label: 'Preventive', value: selectedRisk.preventiveMeasures, icon: '🔒', accent: 'border-l-blue-400' },
+                    { label: 'Reactive',  value: selectedRisk.reactiveMeasures,  icon: '⚡', accent: 'border-l-purple-400' },
+                  ].map(({ label, value, icon, accent }) => (
+                    <div key={label} className={`w-full bg-gray-50 border border-gray-100 border-l-4 ${accent} rounded-xl p-4`}>
+                      <p className="text-xs font-semibold text-gray-500 mb-1.5">{icon} {label}</p>
+                      <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap">{value || '—'}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setViewModalSection('full')}
+                className="w-full"
+              >
+                View Full Risk
+              </Button>
+            </>
+          ) : (
+            <>
             {/* Top bar: badges + export */}
             <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-gray-100">
               <div className="flex flex-wrap items-center gap-2">
@@ -729,6 +770,8 @@ const SharedRisksTable: React.FC<SharedRisksTableProps> = ({ risks, onRiskDelete
               <span>Created: <span className="text-gray-600 font-medium">{selectedRisk.createdAt ? new Date(selectedRisk.createdAt).toLocaleString() : '—'}</span></span>
               <span>Updated: <span className="text-gray-600 font-medium">{selectedRisk.updatedAt ? new Date(selectedRisk.updatedAt).toLocaleString() : '—'}</span></span>
             </div>
+            </>
+          )}
 
           </div>
         </Modal>
