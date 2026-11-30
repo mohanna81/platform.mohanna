@@ -238,6 +238,21 @@ function SharedRisksContent() {
   const endIndex = startIndex + itemsPerPage;
   const paginatedRisks = filteredRisks.slice(startIndex, endIndex);
 
+  // Jump to whichever page the notification-deep-linked risk actually
+  // falls on, once it resolves, so its highlighted row (see
+  // SharedRisksTable) is on the visible page instead of just popping the
+  // detail modal with nothing to show for it in the list underneath. Only
+  // ever does this once -- otherwise it'd fight with the user's own
+  // pagination clicks afterward.
+  const hasJumpedToTargetPage = useRef(false);
+  useEffect(() => {
+    if (!targetRiskId || hasJumpedToTargetPage.current) return;
+    const idx = filteredRisks.findIndex(r => r._id === targetRiskId);
+    if (idx === -1) return;
+    hasJumpedToTargetPage.current = true;
+    setCurrentPage(Math.floor(idx / itemsPerPage) + 1);
+  }, [targetRiskId, filteredRisks, itemsPerPage]);
+
   const handlePageChange = (page: number) => {
     setCurrentPage(page);
   };

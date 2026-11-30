@@ -208,6 +208,25 @@ const SharedRisksTable: React.FC<SharedRisksTableProps> = ({ risks, onRiskDelete
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialSelectedRisk]);
 
+  // Highlight and scroll to the same deep-linked risk's row/card in the
+  // list underneath, so it's still identifiable once the modal above is
+  // closed -- the parent (shared-risks/page.tsx) has already jumped to
+  // whichever page it falls on.
+  const targetRiskId = initialSelectedRisk?._id ?? null;
+  const highlightedRowRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!targetRiskId || !highlightedRowRef.current) return;
+    const timer = setTimeout(() => {
+      highlightedRowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [targetRiskId, risks]);
+  const highlightRowRef = (riskId: string) => (el: HTMLElement | null) => {
+    if (el && riskId === targetRiskId) highlightedRowRef.current = el;
+  };
+  const highlightClass = (riskId: string) =>
+    riskId === targetRiskId ? 'ring-2 ring-[#2a9d8f] ring-offset-2' : '';
+
   // Helper function to render consortium names
   const renderConsortiumNames = (consortium: unknown) => {
     if (!Array.isArray(consortium)) return '';
@@ -351,7 +370,11 @@ const SharedRisksTable: React.FC<SharedRisksTableProps> = ({ risks, onRiskDelete
                       const isTriggered = risk.triggerStatus === 'Triggered';
                       const riskRanking = calculateRiskRanking(risk.likelihood || '0', risk.severity || '0');
                       return (
-                        <tr key={risk._id} className={`hover:bg-gray-50 ${isTriggered ? 'bg-[#FFF5F2] border-l-4 border-[#FBBF77]' : ''}`}>
+                        <tr
+                          key={risk._id}
+                          ref={highlightRowRef(risk._id)}
+                          className={`hover:bg-gray-50 ${isTriggered ? 'bg-[#FFF5F2] border-l-4 border-[#FBBF77]' : ''} ${highlightClass(risk._id)}`}
+                        >
                           <td className="px-3 sm:px-6 py-3 sm:py-4 whitespace-nowrap">
                             <div className="max-w-[200px]">
                               <div className="font-semibold text-black text-xs sm:text-sm truncate">{risk.title}</div>
@@ -429,7 +452,11 @@ const SharedRisksTable: React.FC<SharedRisksTableProps> = ({ risks, onRiskDelete
             const isTriggered = risk.triggerStatus === 'Triggered';
             const riskRanking = calculateRiskRanking(risk.likelihood || '0', risk.severity || '0');
             return (
-              <div key={risk._id} className={`bg-white border border-gray-200 rounded-xl p-6 shadow-sm ${isTriggered ? 'border-[#FBBF77] bg-[#FFF5F2]' : ''}`}>
+              <div
+                key={risk._id}
+                ref={highlightRowRef(risk._id)}
+                className={`bg-white border border-gray-200 rounded-xl p-6 shadow-sm ${isTriggered ? 'border-[#FBBF77] bg-[#FFF5F2]' : ''} ${highlightClass(risk._id)}`}
+              >
                 <div className="flex justify-between items-start mb-4">
                   <h3 className="text-lg font-bold text-black">{risk.title}</h3>
                   {isTriggered && (
