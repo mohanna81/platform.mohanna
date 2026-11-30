@@ -1,5 +1,6 @@
 "use client";
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import Layout from '@/components/common/Layout';
 import Pagination from '@/components/common/Pagination';
 import PageSizeSelector from '@/components/common/PageSizeSelector';
@@ -12,7 +13,7 @@ import { showToast } from '@/lib/utils/toast';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { exportRisksToExcel, exportSingleRiskToExcel } from '@/lib/utils/exportExcel';
 
-export default function ClosedRisksPage() {
+function ClosedRisksContent() {
   const { user } = useAuth();
   const [risks, setRisks] = useState<Risk[]>([]);
   const [loading, setLoading] = useState(true);
@@ -21,6 +22,18 @@ export default function ClosedRisksPage() {
   const [itemsPerPage, setItemsPerPage] = useState(10);
   const [viewModalOpen, setViewModalOpen] = useState(false);
   const [selectedRisk, setSelectedRisk] = useState<Risk | null>(null);
+  const highlightedRowRef = useRef<HTMLElement | null>(null);
+
+  // A "Risk Closed" notification deep-links here with ?riskId=... -- resolve
+  // it from the full scoped list, jump to whichever page it falls on, open
+  // its detail modal, and highlight its row, same as Shared Risks does for
+  // "Risk Approved".
+  const searchParams = useSearchParams();
+  const [targetRiskId, setTargetRiskId] = useState<string | null>(null);
+  useEffect(() => {
+    const riskId = searchParams.get('riskId');
+    if (riskId) setTargetRiskId(riskId);
+  }, [searchParams]);
 
   const canReopen = user?.role === 'Facilitator' || user?.role === 'Admin' || user?.role === 'Super_user';
 
@@ -72,6 +85,43 @@ export default function ClosedRisksPage() {
   const totalItems = filteredRisks.length;
   const totalPages = Math.ceil(totalItems / itemsPerPage);
   const paginatedRisks = filteredRisks.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+
+  // Jump to whichever page the deep-linked risk falls on, once the list has
+  // loaded -- only once, so it doesn't fight the user's own pagination.
+  const hasJumpedToTargetPage = useRef(false);
+  useEffect(() => {
+    if (!targetRiskId || hasJumpedToTargetPage.current) return;
+    const idx = filteredRisks.findIndex(r => r._id === targetRiskId);
+    if (idx === -1) return;
+    hasJumpedToTargetPage.current = true;
+    setCurrentPage(Math.floor(idx / itemsPerPage) + 1);
+  }, [targetRiskId, filteredRisks, itemsPerPage]);
+
+  // Auto-open the deep-linked risk's detail modal once it resolves -- only
+  // once, otherwise closing the modal would immediately reopen it.
+  const autoOpenedRiskId = useRef<string | null>(null);
+  useEffect(() => {
+    if (!targetRiskId || autoOpenedRiskId.current === targetRiskId) return;
+    const risk = filteredRisks.find(r => r._id === targetRiskId);
+    if (!risk) return;
+    autoOpenedRiskId.current = targetRiskId;
+    setSelectedRisk(risk);
+    setViewModalOpen(true);
+  }, [targetRiskId, filteredRisks]);
+
+  // Scroll the highlighted row into view once it's rendered on the jumped-to page.
+  useEffect(() => {
+    if (!targetRiskId || !highlightedRowRef.current) return;
+    const timer = setTimeout(() => {
+      highlightedRowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [targetRiskId, paginatedRisks]);
+  const highlightRowRef = (riskId: string) => (el: HTMLElement | null) => {
+    if (el && riskId === targetRiskId) highlightedRowRef.current = el;
+  };
+  const highlightClass = (riskId: string) =>
+    riskId === targetRiskId ? 'ring-2 ring-[#2a9d8f] ring-offset-2' : '';
 
   const handleReopen = async (risk: Risk) => {
     try {
@@ -165,7 +215,11 @@ export default function ClosedRisksPage() {
                     {paginatedRisks.map(risk => {
                       const ranking = calcRanking(risk.likelihood || '0', risk.severity || '0');
                       return (
-                        <tr key={risk._id} className="hover:bg-gray-50">
+                        <tr
+                          key={risk._id}
+                          ref={highlightRowRef(risk._id)}
+                          className={`hover:bg-gray-50 ${highlightClass(risk._id)}`}
+                        >
                           <td className="px-6 py-4">
                             <div className="font-semibold text-gray-900 text-sm">{risk.title}</div>
                             <div className="text-xs text-gray-400">{risk.createdAt?.slice(0, 10)}</div>
@@ -389,5 +443,13 @@ export default function ClosedRisksPage() {
         </Modal>
       )}
     </Layout>
+  );
+}
+
+export default function ClosedRisksPage() {
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <ClosedRisksContent />
+    </Suspense>
   );
 }
