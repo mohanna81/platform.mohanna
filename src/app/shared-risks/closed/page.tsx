@@ -97,18 +97,6 @@ function ClosedRisksContent() {
     setCurrentPage(Math.floor(idx / itemsPerPage) + 1);
   }, [targetRiskId, filteredRisks, itemsPerPage]);
 
-  // Auto-open the deep-linked risk's detail modal once it resolves -- only
-  // once, otherwise closing the modal would immediately reopen it.
-  const autoOpenedRiskId = useRef<string | null>(null);
-  useEffect(() => {
-    if (!targetRiskId || autoOpenedRiskId.current === targetRiskId) return;
-    const risk = filteredRisks.find(r => r._id === targetRiskId);
-    if (!risk) return;
-    autoOpenedRiskId.current = targetRiskId;
-    setSelectedRisk(risk);
-    setViewModalOpen(true);
-  }, [targetRiskId, filteredRisks]);
-
   // Scroll the highlighted row into view once it's rendered on the jumped-to page.
   useEffect(() => {
     if (!targetRiskId || !highlightedRowRef.current) return;

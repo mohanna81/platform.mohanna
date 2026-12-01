@@ -200,21 +200,10 @@ const SharedRisksTable: React.FC<SharedRisksTableProps> = ({ risks, onRiskDelete
     return orgRole.role?.trim() ? [orgRole.role] : [];
   };
 
-  // Auto-open a notification deep-linked risk once it resolves, but only
-  // once -- otherwise closing the modal would immediately reopen it, since
-  // the parent keeps resolving the same riskId from the URL.
-  const autoOpenedRiskId = useRef<string | null>(null);
-  useEffect(() => {
-    if (!initialSelectedRisk || autoOpenedRiskId.current === initialSelectedRisk._id) return;
-    autoOpenedRiskId.current = initialSelectedRisk._id;
-    handleViewRisk(initialSelectedRisk);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialSelectedRisk]);
-
-  // Highlight and scroll to the same deep-linked risk's row/card in the
-  // list underneath, so it's still identifiable once the modal above is
-  // closed -- the parent (shared-risks/page.tsx) has already jumped to
-  // whichever page it falls on.
+  // Highlight and scroll to the notification deep-linked risk's row/card in
+  // the list, instead of popping its detail modal open -- the parent
+  // (shared-risks/page.tsx) has already jumped to whichever page it falls
+  // on, so this just needs to draw the eye to it once rendered.
   const targetRiskId = initialSelectedRisk?._id ?? null;
   const highlightedRowRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
