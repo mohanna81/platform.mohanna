@@ -362,7 +362,7 @@ function ConsortiumManagementContent() {
       showToast.error('An unexpected error occurred while updating the organization');
     }
   };
-  const handleAddUserSubmit = async (data: { name: string; email: string; password: string; role: string; organizations: string[]; consortia: string[] }) => {
+  const handleAddUserSubmit = async (data: { name: string; email: string; password: string; role: string; organizations: string[]; consortia: string[]; roleAssignments?: { role: string; consortia: string[] }[] }) => {
     try {
       // Validate password
       if (!data.password.trim()) {
@@ -370,17 +370,16 @@ function ConsortiumManagementContent() {
         return;
       }
       
-      // Validate that at least one organization and consortium is selected
+      // Validate that at least one organization is selected
       if (!data.organizations || data.organizations.length === 0) {
         showToast.error('At least one organization is required');
         return;
       }
-      
-      if (!data.consortia || data.consortia.length === 0) {
-        showToast.error('At least one consortium is required');
-        return;
-      }
-      
+
+      // Consortia is now role-scoped (only Facilitator role blocks carry
+      // one) rather than required for every user -- an Organization User/
+      // Admin/Super_user legitimately has none.
+
       // Map AddUserModal data to CreateUserRequest
       const userData: CreateUserRequest = {
         name: data.name,
@@ -389,6 +388,7 @@ function ConsortiumManagementContent() {
         role: data.role,
         organizations: data.organizations,
         consortia: data.consortia,
+        roleAssignments: data.roleAssignments,
       };
       const response = await userService.createUser(userData);
       if (response.success) {

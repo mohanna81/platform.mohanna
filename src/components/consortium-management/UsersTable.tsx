@@ -145,7 +145,7 @@ const UsersTable: React.FC<UsersTableProps> = ({ refreshKey }) => {
     setEditModalOpen(true);
   };
 
-  const handleUpdateUser = async (data: { name: string; email: string; role: string; organizations: string[]; consortia: string[] }) => {
+  const handleUpdateUser = async (data: { name: string; email: string; role: string; organizations: string[]; consortia: string[]; roleAssignments?: { role: string; consortia: string[] }[] }) => {
     if (!editingUser) return;
 
     try {
@@ -155,6 +155,7 @@ const UsersTable: React.FC<UsersTableProps> = ({ refreshKey }) => {
         role: data.role,
         organizations: data.organizations,
         consortia: data.consortia,
+        roleAssignments: data.roleAssignments,
       });
 
       if (response.success) {
@@ -391,8 +392,16 @@ const UsersTable: React.FC<UsersTableProps> = ({ refreshKey }) => {
                     <div className="text-sm text-gray-900">{user.email}</div>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="text-sm text-gray-900">
+                    <div className="text-sm text-gray-900 flex items-center gap-1.5">
                       {getRoleDisplayName(user.role)}
+                      {user.roleAssignments && user.roleAssignments.length > 1 && (
+                        <span
+                          className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#2a9d8f]/10 text-[#2a9d8f] border border-[#2a9d8f]/20"
+                          title={user.roleAssignments.map(a => getRoleDisplayName(a.role)).join(', ')}
+                        >
+                          +{user.roleAssignments.length - 1}
+                        </span>
+                      )}
                     </div>
                   </td>
                   {!isOrgUser && (
