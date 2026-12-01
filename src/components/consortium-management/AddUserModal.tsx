@@ -4,6 +4,7 @@ import InputField from '../common/InputField';
 import Dropdown from '../common/Dropdown';
 import Modal from '../common/Modal';
 import { Consortium } from '@/lib/api/services/consortia';
+import { showToast } from '@/lib/utils/toast';
 
 interface RoleBlock {
   role: string;
@@ -95,24 +96,42 @@ const AddUserModal: React.FC<AddUserModalProps> = ({
   const removeRoleBlock = (index: number) => setRoleBlocks(blocks => blocks.filter((_, i) => i !== index));
 
   // A role already used in another block can't be picked again -- anyone
-  // needing more than one consortium under the same role just adds both to
-  // that one block's Consortia multi-select instead.
+  // needing more than one consortium under the same role just adds them all
+  // to that one block's Consortia multi-select instead.
   const roleOptionsFor = (index: number) =>
     roleOptions.filter(opt => opt.value === roleBlocks[index].role || !roleBlocks.some((b, i) => i !== index && b.role === opt.value));
 
+  // A consortium can only ever carry one role for this user -- once it's
+  // picked in one block it's unavailable in every other block.
+  const consortiumOptionsFor = (index: number) =>
+    filteredConsortiumOptions.filter(opt =>
+      !roleBlocks[index].consortia.includes(opt.value) &&
+      !roleBlocks.some((b, i) => i !== index && b.consortia.includes(opt.value))
+    );
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const validBlocks = roleBlocks.filter(b => b.role);
+    if (validBlocks.length === 0) {
+      showToast.error('At least one role is required');
+      return;
+    }
+    // Every user must be tied to at least one consortium, whatever their
+    // role(s) -- there's no such thing as a consortium-less user.
+    if (validBlocks.some(b => b.consortia.length === 0)) {
+      showToast.error('Each role needs at least one consortium selected');
+      return;
+    }
     setIsSubmitting(true);
     try {
-      const validBlocks = roleBlocks.filter(b => b.role);
       const activeBlock = validBlocks[0];
       onSubmit({
         name,
         email,
         password,
-        role: activeBlock?.role || '',
+        role: activeBlock.role,
         organizations: organization ? [organization] : [],
-        consortia: activeBlock?.role === 'Facilitator' ? activeBlock.consortia : [],
+        consortia: activeBlock.consortia,
         ...(validBlocks.length > 1 ? { roleAssignments: validBlocks } : {}),
       });
       resetForm();
@@ -177,7 +196,7 @@ const AddUserModal: React.FC<AddUserModalProps> = ({
         </div>
         <div className="space-y-3">
           <label className="block text-sm font-semibold text-gray-900">
-            Role{roleBlocks.length > 1 ? 's' : ''} <span className="text-red-500">*</span>
+            Role{roleBlocks.length > 1 ? 's' : ''} &amp; Consortia <span className="text-red-500">*</span>
           </label>
           {roleBlocks.map((block, index) => (
             <div key={index} className="border border-gray-200 rounded-lg p-3 space-y-3">
@@ -187,27 +206,25 @@ const AddUserModal: React.FC<AddUserModalProps> = ({
                     placeholder="Select role"
                     options={roleOptionsFor(index)}
                     value={block.role}
-                    onChange={v => updateRoleBlock(index, { role: v, consortia: v === 'Facilitator' ? block.consortia : [] })}
+                    onChange={v => updateRoleBlock(index, { role: v })}
                     fullWidth
                     disabled={isSubmitting}
                   />
-                  {block.role === 'Facilitator' && (
-                    <Dropdown
-                      placeholder={organization ? 'Select consortia' : 'Select an organization first'}
-                      options={filteredConsortiumOptions.filter(opt => !block.consortia.includes(opt.value))}
-                      value=""
-                      onChange={v => { if (v && !block.consortia.includes(v)) updateRoleBlock(index, { consortia: [...block.consortia, v] }); }}
-                      fullWidth
-                      disabled={isSubmitting || !organization}
-                      searchable
-                    />
-                  )}
+                  <Dropdown
+                    placeholder={organization ? 'Select consortia' : 'Select an organization first'}
+                    options={consortiumOptionsFor(index)}
+                    value=""
+                    onChange={v => { if (v && !block.consortia.includes(v)) updateRoleBlock(index, { consortia: [...block.consortia, v] }); }}
+                    fullWidth
+                    disabled={isSubmitting || !organization}
+                    searchable
+                  />
                 </div>
                 {roleBlocks.length > 1 && (
                   <Button type="button" variant="ghost" size="sm" onClick={() => removeRoleBlock(index)} disabled={isSubmitting} className="text-red-500 hover:text-red-700 !p-1 text-sm font-bold mt-1">×</Button>
                 )}
               </div>
-              {block.role === 'Facilitator' && block.consortia.length > 0 && (
+              {block.consortia.length > 0 && (
                 <div className="space-y-1">
                   {block.consortia.map((consortiumId, cIndex) => {
                     const consortium = filteredConsortiumOptions.find(opt => opt.value === consortiumId);
