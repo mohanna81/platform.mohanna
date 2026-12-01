@@ -1,10 +1,21 @@
 'use client';
 import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
-import { authService } from '@/lib/api';
+import { authService, userService } from '@/lib/api';
 import { cookieUtils, AUTH_COOKIES } from '@/lib/utils/cookies';
 import { authStorage } from '@/lib/utils/authStorage';
+import { showToast } from '@/lib/utils/toast';
 
 export type UserRole = 'Super_user' | 'Admin' | 'Organization User' | 'Facilitator';
+
+// A role this user can switch into, each with its own consortia scope (only
+// meaningful for Facilitator). Absent/empty for everyone until an admin
+// explicitly gives them a second role via the multi-role Add/Edit User UI.
+export interface RoleAssignment {
+  id: string;
+  role: UserRole;
+  isActive: boolean;
+  consortia: { id: string; name: string }[];
+}
 
 export interface AuthUser {
   id: string;
@@ -13,6 +24,7 @@ export interface AuthUser {
   name: string;
   organizationId?: string;
   consortia?: string[];
+  roleAssignments?: RoleAssignment[];
 }
 
 interface AuthContextType {
@@ -20,6 +32,13 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<{ success: boolean; message?: string }>;
   logout: () => void;
   loading: boolean;
+  // Switches which of the user's own role assignments is active -- a real
+  // permission change (the backend re-derives req.user.role from the live
+  // DB row on every request), not a cosmetic view toggle. Reloads the page
+  // on success so every role-gated spot in the app (sidebar, access checks,
+  // scoping filters) picks up the change without auditing each one for
+  // stale closures.
+  switchRole: (roleAssignmentId: string) => Promise<{ success: boolean; message?: string }>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -91,6 +110,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           role: userData.role as UserRole,
           organizationId,
           consortia,
+          roleAssignments: userData.roleAssignments as RoleAssignment[] | undefined,
         };
         
         // Store in cookies (7 days)
@@ -123,6 +143,39 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  const switchRole = async (roleAssignmentId: string) => {
+    try {
+      const response = await userService.switchRole(roleAssignmentId);
+      if (!response.success || !response.data) {
+        return { success: false, message: response.error || response.message || 'Failed to switch role.' };
+      }
+
+      const newRole = response.data.role as UserRole;
+      const currentRaw = cookieUtils.getCookie(AUTH_COOKIES.USER) || (typeof window !== 'undefined' ? localStorage.getItem('authUser') : null);
+      const current: AuthUser | null = currentRaw ? JSON.parse(currentRaw) : user;
+      if (!current) return { success: false, message: 'No active session.' };
+
+      const updatedUser: AuthUser = { ...current, role: newRole };
+      cookieUtils.setCookie(AUTH_COOKIES.USER, JSON.stringify(updatedUser), 7);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('authUser', JSON.stringify(updatedUser));
+        localStorage.setItem('authUserRole', newRole);
+      }
+      setUser(updatedUser);
+      showToast.success(`Switched to ${newRole}`);
+
+      // Hard reload rather than relying on React re-render: every role-gated
+      // spot in the app (sidebar, access checks, scoping filters) reads
+      // user.role fresh this way, with no risk of a stale closure anywhere.
+      if (typeof window !== 'undefined') {
+        setTimeout(() => window.location.reload(), 400);
+      }
+      return { success: true };
+    } catch {
+      return { success: false, message: 'Network error. Please try again.' };
+    }
+  };
+
   const logout = async () => {
     try {
       await authService.logout();
@@ -140,7 +193,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, loading }}>
+    <AuthContext.Provider value={{ user, login, logout, loading, switchRole }}>
       {children}
     </AuthContext.Provider>
   );

@@ -42,10 +42,12 @@ const iconMap: { [key: string]: (color: string) => JSX.Element } = {
 };
 
 const Header: React.FC<HeaderProps> = ({ className = "", onMenuClick, title }) => {
-  const { user, logout } = useAuth();
+  const { user, logout, switchRole } = useAuth();
   const pathname = usePathname();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const [roleMenuOpen, setRoleMenuOpen] = useState(false);
+  const roleMenuRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -53,10 +55,18 @@ const Header: React.FC<HeaderProps> = ({ className = "", onMenuClick, title }) =
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setDropdownOpen(false);
       }
+      if (roleMenuRef.current && !roleMenuRef.current.contains(event.target as Node)) {
+        setRoleMenuOpen(false);
+      }
     };
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  const handleSwitchRole = async (roleAssignmentId: string) => {
+    setRoleMenuOpen(false);
+    await switchRole(roleAssignmentId);
+  };
 
   // Find the current page's icon
   let currentIcon: string | undefined;
@@ -103,6 +113,41 @@ const Header: React.FC<HeaderProps> = ({ className = "", onMenuClick, title }) =
         )}
       </div>
       <div className="flex items-center gap-2 sm:gap-4 flex-shrink-0">
+        {user?.roleAssignments && user.roleAssignments.length > 1 && (
+          <div className="relative" ref={roleMenuRef}>
+            <button
+              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full border border-[#2a9d8f]/30 bg-[#2a9d8f]/10 text-[#2a9d8f] text-xs sm:text-sm font-semibold hover:bg-[#2a9d8f]/20 transition"
+              onClick={() => setRoleMenuOpen((open) => !open)}
+              type="button"
+            >
+              {user.role}
+              <svg className={`w-3.5 h-3.5 transition-transform ${roleMenuOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+            {roleMenuOpen && (
+              <div className="absolute right-0 mt-2 w-60 bg-white border border-gray-200 rounded-xl shadow-lg z-50 overflow-hidden">
+                <div className="px-3 py-2 border-b border-gray-100">
+                  <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Switch Role</span>
+                </div>
+                {user.roleAssignments.map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    onClick={() => handleSwitchRole(a.id)}
+                    disabled={a.role === user.role}
+                    className={`w-full text-left px-3 py-2.5 text-sm hover:bg-gray-50 disabled:cursor-default ${a.role === user.role ? 'bg-[#2a9d8f]/5 text-[#2a9d8f] font-semibold' : 'text-gray-700'}`}
+                  >
+                    <div>{a.role}</div>
+                    {a.role === 'Facilitator' && a.consortia.length > 0 && (
+                      <div className="text-xs text-gray-400 truncate">{a.consortia.map(c => c.name).join(', ')}</div>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         <NotificationBell />
         {/* User avatar and dropdown */}
         <div className="relative" ref={dropdownRef}>

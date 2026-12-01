@@ -7,6 +7,16 @@ export interface LoginCredentials {
   password: string;
 }
 
+// A user's assignable (role, consortia[]) combinations -- absent/empty for
+// everyone until an admin explicitly gives them a second role via the
+// multi-role "+ Add Role" UI (Add/Edit User).
+export interface RoleAssignment {
+  id: string;
+  role: string;
+  isActive: boolean;
+  consortia: { id: string; name: string }[];
+}
+
 export interface LoginResponse {
   message: string;
   success: boolean;
@@ -20,6 +30,7 @@ export interface LoginResponse {
     role: string;
     organizations: string[];
     consortia: string[];
+    roleAssignments?: RoleAssignment[];
     createdAt: string;
     updatedAt: string;
     token: string;
@@ -35,6 +46,16 @@ export interface AuthUser {
 }
 
 // Types for user creation
+// A role block as the Add/Edit User form builds it -- only Facilitator
+// blocks carry consortia (Organization User/Admin/Super_user aren't
+// consortia-scoped). Sending more than one of these is what tells the
+// backend to actually create multi-role assignment rows; a single block is
+// the same flat shape the backend already handled before this existed.
+export interface RoleAssignmentInput {
+  role: string;
+  consortia: string[];
+}
+
 export interface CreateUserRequest {
   name: string;
   email: string;
@@ -42,6 +63,7 @@ export interface CreateUserRequest {
   role?: string;
   organizations?: string[];
   consortia?: string[];
+  roleAssignments?: RoleAssignmentInput[];
 }
 
 export interface UpdateUserRequest {
@@ -51,6 +73,7 @@ export interface UpdateUserRequest {
   organizations?: string[];
   consortia?: string[];
   status?: string;
+  roleAssignments?: RoleAssignmentInput[];
 }
 
 export interface CreateUserResponse {
@@ -85,6 +108,7 @@ export interface User {
   status: string;
   organizations: string[];
   consortia: string[];
+  roleAssignments?: RoleAssignment[];
   createdAt: string;
   updatedAt: string;
   otp?: string;
@@ -233,5 +257,12 @@ export const userService = {
 
   async deleteUser(id: string) {
     return apiClient.delete(`/users/${id}`);
+  },
+
+  async switchRole(roleAssignmentId: string) {
+    return apiClient.post<{ success: boolean; message: string; role: string }>(
+      '/users/switch-role',
+      { roleAssignmentId }
+    );
   },
 }; 
