@@ -160,6 +160,7 @@ const EditUserModal: React.FC<EditUserModalProps> = ({
             onChange={v => { if (v && !consortia.includes(v)) setConsortia([...consortia, v]); }}
             fullWidth
             disabled={isSubmitting}
+            searchable
           />
           {consortia.length > 0 && (
             <div className="mt-2 space-y-1">
@@ -184,6 +185,7 @@ const EditUserModal: React.FC<EditUserModalProps> = ({
             onChange={v => { if (v && !organizations.includes(v)) setOrganizations([...organizations, v]); }}
             fullWidth
             disabled={isSubmitting}
+            searchable
           />
           {organizations.length > 0 && (
             <div className="mt-2 space-y-1">

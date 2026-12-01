@@ -150,6 +150,7 @@ const AddUserModal: React.FC<AddUserModalProps> = ({
               required
               disabled={isSubmitting}
               fullWidth
+              searchable
             />
           </div>
         </div>
@@ -162,6 +163,7 @@ const AddUserModal: React.FC<AddUserModalProps> = ({
             onChange={v => { if (v && !consortia.includes(v)) setConsortia([...consortia, v]); }}
             fullWidth
             disabled={isSubmitting || !organization}
+            searchable
           />
           {consortia.length > 0 && (
             <div className="mt-2 space-y-1">

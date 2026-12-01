@@ -24,6 +24,10 @@ interface DropdownProps {
   name?: string;
   id?: string;
   optionsMaxHeight?: string;
+  // Shows a search box at the top of the open menu that filters options by
+  // label -- for long option lists (e.g. organizations, consortia) where
+  // scrolling to find one by eye is slower than typing a few letters.
+  searchable?: boolean;
 }
 
 const Dropdown: React.FC<DropdownProps> = ({
@@ -41,14 +45,25 @@ const Dropdown: React.FC<DropdownProps> = ({
   name,
   id,
   optionsMaxHeight = 'max-h-60',
+  searchable = false,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [menuStyle, setMenuStyle] = useState<React.CSSProperties>({});
+  const [searchTerm, setSearchTerm] = useState('');
   const buttonRef = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => { setMounted(true); }, []);
+
+  useEffect(() => {
+    if (!isOpen) setSearchTerm('');
+  }, [isOpen]);
+
+  const visibleOptions = searchable && searchTerm.trim()
+    ? options.filter(o => o.label.toLowerCase().includes(searchTerm.trim().toLowerCase()))
+    : options;
 
   const selectedOption = options.find(option => option.value === value);
 
@@ -121,6 +136,7 @@ const Dropdown: React.FC<DropdownProps> = ({
   const handleOptionClick = (optionValue: string) => {
     onChange?.(optionValue);
     setIsOpen(false);
+    setSearchTerm('');
   };
 
   const menu = mounted && isOpen ? createPortal(
@@ -129,31 +145,46 @@ const Dropdown: React.FC<DropdownProps> = ({
       <div
         className="fixed inset-0"
         style={{ zIndex: 9998 }}
-        onMouseDown={() => setIsOpen(false)}
+        onMouseDown={() => { setIsOpen(false); setSearchTerm(''); }}
       />
       <div
         ref={dropdownRef}
         style={menuStyle}
-        className={`bg-white shadow-lg border border-gray-200 rounded-lg overflow-y-auto ${optionsMaxHeight}`}
+        className="bg-white shadow-lg border border-gray-200 rounded-lg overflow-hidden flex flex-col"
         onMouseDown={e => e.stopPropagation()}
       >
-        {options.length === 0 ? (
-          <div className="px-4 py-2 text-gray-400 text-sm">No options</div>
-        ) : options.map((option) => (
-          <Button
-            key={option.value}
-            type="button"
-            variant={option.value === value ? 'primary' : 'outline'}
-            size="sm"
-            className={`w-full text-left px-4 py-2 text-sm !justify-start !rounded-none !border-0 !border-b last:!border-b-0 !shadow-none !bg-transparent hover:!bg-gray-100 focus:!bg-gray-100 focus:!outline-none ${option.value === value ? '!bg-[#FBBF77] !text-[#0b1320]' : '!text-gray-900'} ${option.disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
-            onClick={() => !option.disabled && handleOptionClick(option.value)}
-            disabled={option.disabled}
-          >
-            <span className="block w-full text-left whitespace-normal break-words" title={option.label}>
-              {option.label}
-            </span>
-          </Button>
-        ))}
+        {searchable && (
+          <div className="p-2 border-b border-gray-100 shrink-0">
+            <input
+              ref={searchInputRef}
+              type="text"
+              value={searchTerm}
+              onChange={e => setSearchTerm(e.target.value)}
+              placeholder="Type to search..."
+              autoFocus
+              className="w-full px-3 py-1.5 text-sm border border-gray-200 rounded-md focus:outline-none focus:border-[#2a9d8f] focus:ring-2 focus:ring-[#2a9d8f]/20"
+            />
+          </div>
+        )}
+        <div className={`overflow-y-auto ${optionsMaxHeight}`}>
+          {visibleOptions.length === 0 ? (
+            <div className="px-4 py-2 text-gray-400 text-sm">{searchable && searchTerm.trim() ? 'No matches' : 'No options'}</div>
+          ) : visibleOptions.map((option) => (
+            <Button
+              key={option.value}
+              type="button"
+              variant={option.value === value ? 'primary' : 'outline'}
+              size="sm"
+              className={`w-full text-left px-4 py-2 text-sm !justify-start !rounded-none !border-0 !border-b last:!border-b-0 !shadow-none !bg-transparent hover:!bg-gray-100 focus:!bg-gray-100 focus:!outline-none ${option.value === value ? '!bg-[#FBBF77] !text-[#0b1320]' : '!text-gray-900'} ${option.disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+              onClick={() => !option.disabled && handleOptionClick(option.value)}
+              disabled={option.disabled}
+            >
+              <span className="block w-full text-left whitespace-normal break-words" title={option.label}>
+                {option.label}
+              </span>
+            </Button>
+          ))}
+        </div>
       </div>
     </>,
     document.body
