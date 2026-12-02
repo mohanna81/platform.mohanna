@@ -216,8 +216,14 @@ const SharedRisksTable: React.FC<SharedRisksTableProps> = ({ risks, onRiskDelete
   const highlightRowRef = (riskId: string) => (el: HTMLElement | null) => {
     if (el && riskId === targetRiskId) highlightedRowRef.current = el;
   };
+  // Inset, not an offset ring -- an outer ring/box-shadow on a <tr> gets
+  // clipped by the scroll wrapper and/or painted over by adjacent sibling
+  // rows (each row paints its own background on top of its neighbors' box-
+  // shadow bleed), so only a sliver of it would ever show. Inset draws
+  // entirely within the row's own box, which no sibling or ancestor can
+  // occlude or clip. Used for the card view too, for a consistent look.
   const highlightClass = (riskId: string) =>
-    riskId === targetRiskId ? 'ring-2 ring-[#2a9d8f] ring-offset-2' : '';
+    riskId === targetRiskId ? 'ring-2 ring-inset ring-[#2a9d8f]' : '';
 
   // Helper function to render consortium names
   const renderConsortiumNames = (consortium: unknown) => {
