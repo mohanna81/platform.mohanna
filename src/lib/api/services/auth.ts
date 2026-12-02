@@ -260,7 +260,7 @@ export const userService = {
   },
 
   async switchRole(roleAssignmentId: string) {
-    return apiClient.post<{ success: boolean; message: string; role: string }>(
+    return apiClient.post<{ success: boolean; message: string; role: string; consortia: string[] }>(
       '/users/switch-role',
       { roleAssignmentId }
     );

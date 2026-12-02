@@ -151,11 +151,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
 
       const newRole = response.data.role as UserRole;
+      // Not just role -- Calendar, Meetings, Dashboard, Action Items, Risk
+      // Cards and Closed Risks all scope themselves directly off the cached
+      // consortia list rather than re-fetching it, so leaving it stale here
+      // would silently keep them showing the previous role's consortia.
+      const newConsortia = response.data.consortia;
       const currentRaw = cookieUtils.getCookie(AUTH_COOKIES.USER) || (typeof window !== 'undefined' ? localStorage.getItem('authUser') : null);
       const current: AuthUser | null = currentRaw ? JSON.parse(currentRaw) : user;
       if (!current) return { success: false, message: 'No active session.' };
 
-      const updatedUser: AuthUser = { ...current, role: newRole };
+      const updatedUser: AuthUser = { ...current, role: newRole, consortia: newConsortia ?? current.consortia };
       cookieUtils.setCookie(AUTH_COOKIES.USER, JSON.stringify(updatedUser), 7);
       if (typeof window !== 'undefined') {
         localStorage.setItem('authUser', JSON.stringify(updatedUser));
