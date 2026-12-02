@@ -24,6 +24,9 @@ export interface AppNotification {
   createdAt: string;
   entityId?: string;
   entityModel?: string;
+  // Which of the recipient's roles this was generated for -- null/absent
+  // means it shows regardless of which role is currently active.
+  roleContext?: string | null;
 }
 
 export interface NotificationsResult {

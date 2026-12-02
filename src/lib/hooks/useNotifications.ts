@@ -57,6 +57,10 @@ export function useNotifications() {
       socket.on('notification', (incoming: AppNotification) => {
         // Skip if this ID was already delivered via the initial fetch or a prior socket event
         if (seenIdsRef.current.has(incoming._id)) return;
+        // Same role-gating the REST fetch applies server-side -- a push for
+        // a different role than the one currently active shouldn't bump
+        // the badge or appear in the list until that role is active again.
+        if (incoming.roleContext && incoming.roleContext !== user.role) return;
         seenIdsRef.current.add(incoming._id);
         setNotifications((prev) => [incoming, ...prev]);
         setUnreadCount((c) => c + 1);
