@@ -67,7 +67,18 @@ export default function MyMitigationsTab({
           : Array.isArray(res.data)
           ? (res.data as unknown as Risk[])
           : [];
-        const withMeasures = all.filter(risk => !!risk.mitigationMeasures?.trim());
+        // A risk can carry only org-specific measures (orgRoles[].measures[])
+        // with the legacy mitigationMeasures text left blank -- checking just
+        // that legacy field silently dropped such risks from the Facilitator
+        // list entirely, same root cause as MitigationTracker returning null
+        // for them.
+        const withMeasures = all.filter(risk =>
+          !!risk.mitigationMeasures?.trim() ||
+          (risk.orgRoles || []).some(r => {
+            const measures = (r as unknown as { measures?: string[] }).measures?.filter(m => m?.trim()) || [];
+            return measures.length > 0 || r.role?.trim();
+          })
+        );
 
         const myConsortiumIds = new Set((user?.consortia || []).map(String));
         const inMyConsortia = myConsortiumIds.size > 0

@@ -71,14 +71,21 @@ const MitigationTracker: React.FC<MitigationTrackerProps> = ({
 
   useEffect(() => { fetchTracking(); }, [fetchTracking, refreshSignal]);
 
-  if (!mitigationMeasures?.trim()) return null;
-
   // Get measures array for an orgRole entry (supports both legacy role and new measures[])
   const getOrgMeasures = (orgRole: OrgRoleEntry): string[] => {
     const ms = (orgRole.measures || []).filter(m => m?.trim());
     if (ms.length > 0) return ms;
     return orgRole.role?.trim() ? [orgRole.role] : [];
   };
+
+  // A new org-specific measure lives in orgRoles[].measures[], not the
+  // legacy single mitigationMeasures text field -- gating the whole tracker
+  // (including the per-org measures list) on that legacy field being
+  // non-empty meant a risk with only org-specific measures and no legacy
+  // text rendered nothing at all, silently hiding the very measure a
+  // "New Mitigation Measure Added" notification was supposed to highlight.
+  const hasAnyMeasures = !!mitigationMeasures?.trim() || orgRoles.some(r => getOrgMeasures(r).length > 0);
+  if (!hasAnyMeasures) return null;
 
   const getStatusForOrgMeasure = (orgId: string, index: number): TrackingStatus => {
     const entry = trackingData
@@ -171,10 +178,12 @@ const MitigationTracker: React.FC<MitigationTrackerProps> = ({
       </div>
 
       {/* Mitigation measure text */}
-      <div className="px-5 py-3 border-b border-gray-100 bg-green-50/40">
-        <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Mitigation Measure</p>
-        <p className="text-sm text-gray-700 leading-relaxed">{mitigationMeasures}</p>
-      </div>
+      {mitigationMeasures?.trim() && (
+        <div className="px-5 py-3 border-b border-gray-100 bg-green-50/40">
+          <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Mitigation Measure</p>
+          <p className="text-sm text-gray-700 leading-relaxed">{mitigationMeasures}</p>
+        </div>
+      )}
 
       {/* Org user view — show their own measures with individual status */}
       {!isFacilitator && (

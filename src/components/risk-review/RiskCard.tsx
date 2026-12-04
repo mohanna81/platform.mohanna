@@ -155,8 +155,15 @@ export default function RiskCard({
   // Facilitators and admins can always update — no restrictions
   const canUpdateTracking = orgUserCanEdit || isFacilitator || isAdminRole;
 
-  // Show tracking for approved risks only — all roles can view, org users can update
-  const showTracking = status === 'approved' && !!risk.mitigationMeasures?.trim();
+  // Show tracking for approved risks only — all roles can view, org users can
+  // update. A risk can carry only org-specific measures (orgRoles[].measures[])
+  // with the legacy mitigationMeasures text left blank -- checking just that
+  // legacy field hid the tracker entirely for such risks.
+  const hasOrgSpecificMeasures = (risk.orgRoles || []).some((r: { measures?: string[]; role?: string }) => {
+    const measures = (r.measures || []).filter((m) => m?.trim());
+    return measures.length > 0 || !!r.role?.trim();
+  });
+  const showTracking = status === 'approved' && (!!risk.mitigationMeasures?.trim() || hasOrgSpecificMeasures);
   const detailsContainerRef = useRef<HTMLDivElement>(null);
   const buttonsRef = useRef<HTMLDivElement>(null);
   const actionButtonsContainerRef = useRef<HTMLDivElement>(null);
