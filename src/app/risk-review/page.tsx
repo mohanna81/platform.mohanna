@@ -47,6 +47,14 @@ const CATEGORIES = [
   { value: 'ethical', label: 'Ethical' },
 ];
 
+const LAST_UPDATED_OPTIONS = [
+  { value: '', label: 'Last Updated' },
+  { value: '1', label: 'Last 24 Hours' },
+  { value: '7', label: 'Last 7 Days' },
+  { value: '30', label: 'Last 30 Days' },
+  { value: '90', label: 'Last 90 Days' },
+];
+
 const STATUS_OPTIONS = [
   { value: 'Approved', label: 'Approve' },
   { value: 'Rejected', label: 'Reject' },
@@ -76,9 +84,10 @@ function RiskReviewContent() {
   const [category, setCategory] = useState(CATEGORIES[0].value);
   const [organization, setOrganization] = useState('');
   const [search, setSearch] = useState("");
-  // Filters the list down to risks last modified within this range (inclusive).
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
+  // Filters the list down to risks last modified within this rolling window
+  // ('' = any time), matching the preset style of the other filter dropdowns
+  // instead of raw From/To date pickers.
+  const [lastUpdated, setLastUpdated] = useState('');
   const { notifications: allNotifications, unreadCount: totalUnread, markAsRead: markNotifRead, markAllAsRead: markAllNotifRead } = useNotifications();
   const mitigationNotifications: AppNotification[] = allNotifications.filter(n => n.type === 'mitigation_status_change');
   const notificationsLoading = false;
@@ -184,16 +193,13 @@ function RiskReviewContent() {
         }
       }
 
-      // Filter by last-modified date range (inclusive of the whole "to" day)
-      if (dateFrom || dateTo) {
+      // Filter by last-modified rolling window (e.g. "Last 7 Days")
+      if (lastUpdated) {
         const updated = risk.updatedAt ? new Date(risk.updatedAt) : null;
         if (!updated) return false;
-        if (dateFrom && updated < new Date(dateFrom)) return false;
-        if (dateTo) {
-          const toEnd = new Date(dateTo);
-          toEnd.setHours(23, 59, 59, 999);
-          if (updated > toEnd) return false;
-        }
+        const cutoff = new Date();
+        cutoff.setDate(cutoff.getDate() - parseInt(lastUpdated, 10));
+        if (updated < cutoff) return false;
       }
 
       // Filter by search
@@ -229,7 +235,7 @@ function RiskReviewContent() {
 
       return true;
     });
-  }, [consortium, category, organization, search, isAdminOrSuper, consortia, dateFrom, dateTo]);
+  }, [consortium, category, organization, search, isAdminOrSuper, consortia, lastUpdated]);
 
   // Apply filters to all risk arrays
   const pendingRisks = useMemo(() => filterRisks(allPendingRisks), [allPendingRisks, filterRisks]);
@@ -605,21 +611,7 @@ function RiskReviewContent() {
             <Dropdown options={CATEGORIES} value={category} onChange={setCategory} size="md" className="min-w-[140px] md:min-w-[160px] bg-white" />
             <Dropdown options={STATUSES} value={status} onChange={setStatus} size="md" className="min-w-[100px] md:min-w-[120px] bg-white" />
             <Dropdown options={organizations} value={organization} onChange={setOrganization} size="md" className="min-w-[160px] md:min-w-[180px] bg-white" />
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs text-gray-500 whitespace-nowrap">Modified</span>
-              <InputField type="date" value={dateFrom} onChange={setDateFrom} size="md" className="bg-white min-w-[140px]" />
-              <span className="text-xs text-gray-400">to</span>
-              <InputField type="date" value={dateTo} onChange={setDateTo} size="md" className="bg-white min-w-[140px]" />
-              {(dateFrom || dateTo) && (
-                <button
-                  type="button"
-                  onClick={() => { setDateFrom(''); setDateTo(''); }}
-                  className="text-xs text-gray-400 hover:text-gray-600 underline whitespace-nowrap"
-                >
-                  Clear
-                </button>
-              )}
-            </div>
+            <Dropdown options={LAST_UPDATED_OPTIONS} value={lastUpdated} onChange={setLastUpdated} size="md" className="min-w-[140px] md:min-w-[160px] bg-white" />
             <div className="relative w-full md:w-[220px]">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
                 <svg width="18" height="18" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 1 0 6.5 6.5a7.5 7.5 0 0 0 10.6 10.6z"/></svg>
