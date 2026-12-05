@@ -12,6 +12,11 @@ const ORG_FILTER_OPTIONS = [
   { value: 'mine', label: 'My Organization' },
 ];
 
+const IDENTIFIED_FILTER_OPTIONS = [
+  { value: 'all', label: 'All Risks' },
+  { value: 'mine', label: 'My Organization Identified Risk' },
+];
+
 export default function MyMitigationsTab({
   targetRiskId,
   targetMeasure,
@@ -31,6 +36,10 @@ export default function MyMitigationsTab({
   const [loading, setLoading] = useState(true);
   const [expandedRisk, setExpandedRisk] = useState<string | null>(null);
   const [orgFilter, setOrgFilter] = useState<'all' | 'mine'>('all');
+  // Organization User-only: narrows the list down to risks their own org
+  // actually submitted, as opposed to one they were merely later assigned
+  // a mitigation role on (same distinction as My Risks' status tabs).
+  const [identifiedFilter, setIdentifiedFilter] = useState<'all' | 'mine'>('all');
   const [myConsortia, setMyConsortia] = useState<{ _id: string; name: string }[]>([]);
   const [consortiumFilter, setConsortiumFilter] = useState<string>('all');
   const highlightedCardRef = useRef<HTMLDivElement | null>(null);
@@ -142,19 +151,32 @@ export default function MyMitigationsTab({
     console.debug('[MyMitigationsTab] user', { id: user?.id, role: user?.role, organizationId: user?.organizationId });
   }, [user]);
 
+  // Whether this Organization User's own org is one of the risk's actual
+  // submitting organizations (risk.organization) -- distinct from
+  // orgRoles, which is how this risk ended up in their list at all even
+  // when a Facilitator assigned them a mitigation role on another org's
+  // risk.
+  const identifiedByOwnOrg = useCallback((risk: Risk) => {
+    const orgId = user?.organizationId;
+    if (!orgId) return false;
+    return (risk.organization || []).some(o => String((o as unknown as { _id?: string; id?: string })._id || (o as unknown as { id?: string }).id) === String(orgId));
+  }, [user?.organizationId]);
+
   // Facilitators can narrow the (consortium-wide) list down to just the
-  // organization they belong to; other roles already only ever see their
-  // own org's risks, so that filter has nothing to do for them. Both
-  // Facilitators and Organization Users can narrow down to a single
-  // consortium when they belong to more than one.
+  // organization they belong to; Organization Users can narrow down to
+  // just the risks their own org identified/submitted, as opposed to ones
+  // they were merely assigned a mitigation role on. Both Facilitators and
+  // Organization Users can narrow down to a single consortium when they
+  // belong to more than one.
   const displayedRisks = useMemo(() => {
     let result = risks;
     if ((isFacilitator || isOrgUser) && consortiumFilter !== 'all') {
       result = result.filter(risk => (risk.consortium || []).some(c => String(c._id) === consortiumFilter));
     }
     if (isFacilitator && orgFilter === 'mine') result = result.filter(touchesOwnOrg);
+    if (isOrgUser && identifiedFilter === 'mine') result = result.filter(identifiedByOwnOrg);
     return result;
-  }, [risks, isFacilitator, isOrgUser, orgFilter, consortiumFilter, touchesOwnOrg]);
+  }, [risks, isFacilitator, isOrgUser, orgFilter, identifiedFilter, consortiumFilter, touchesOwnOrg, identifiedByOwnOrg]);
 
   // Auto-expand and scroll to the risk referenced by a notification deep link
   useEffect(() => {
@@ -204,6 +226,16 @@ export default function MyMitigationsTab({
     />
   );
 
+  const identifiedFilterDropdown = isOrgUser && (
+    <Dropdown
+      options={IDENTIFIED_FILTER_OPTIONS}
+      value={identifiedFilter}
+      onChange={value => setIdentifiedFilter(value as 'all' | 'mine')}
+      size="sm"
+      className="w-full min-w-0 sm:w-auto sm:min-w-[200px] sm:max-w-[260px] bg-white"
+    />
+  );
+
   const consortiumFilterDropdown = (isFacilitator || isOrgUser) && myConsortia.length > 1 && (
     <Dropdown
       options={[
@@ -217,7 +249,7 @@ export default function MyMitigationsTab({
     />
   );
 
-  const hasFilters = !!(orgFilterDropdown || consortiumFilterDropdown);
+  const hasFilters = !!(orgFilterDropdown || identifiedFilterDropdown || consortiumFilterDropdown);
   const filterRow = hasFilters && (
     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       {risks.length > 0 && (
@@ -230,6 +262,7 @@ export default function MyMitigationsTab({
       )}
       <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto sm:ml-auto">
         {consortiumFilterDropdown}
+        {identifiedFilterDropdown}
         {orgFilterDropdown}
       </div>
     </div>
@@ -263,7 +296,11 @@ export default function MyMitigationsTab({
       {displayedRisks.length === 0 && (
         <div className="flex flex-col items-center justify-center py-16 text-center">
           <p className="text-gray-600 font-medium">No mitigation measures for your organization</p>
-          <p className="text-gray-400 text-sm mt-1">Switch to &quot;All Organizations&quot; to see the full list.</p>
+          <p className="text-gray-400 text-sm mt-1">
+            {isOrgUser && identifiedFilter === 'mine'
+              ? 'Switch to "All Risks" to see the full list.'
+              : 'Switch to "All Organizations" to see the full list.'}
+          </p>
         </div>
       )}
 
