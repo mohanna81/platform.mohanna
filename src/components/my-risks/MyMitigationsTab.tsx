@@ -190,7 +190,11 @@ export default function MyMitigationsTab({
     );
   }
 
-  const orgFilterDropdown = isFacilitator && risks.length > 0 && (
+  // Kept visible regardless of risk count (rather than being gated on
+  // risks.length > 0) so the filter doesn't pop in/out as the underlying
+  // list loads or empties out under the current filter combination --
+  // that disappear-reappear behavior was confusing to rely on.
+  const orgFilterDropdown = isFacilitator && (
     <Dropdown
       options={ORG_FILTER_OPTIONS}
       value={orgFilter}
@@ -200,7 +204,7 @@ export default function MyMitigationsTab({
     />
   );
 
-  const consortiumFilterDropdown = (isFacilitator || isOrgUser) && risks.length > 0 && myConsortia.length > 1 && (
+  const consortiumFilterDropdown = (isFacilitator || isOrgUser) && myConsortia.length > 1 && (
     <Dropdown
       options={[
         { value: 'all', label: 'All Consortiums' },
@@ -213,38 +217,48 @@ export default function MyMitigationsTab({
     />
   );
 
-  if (risks.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center py-16 text-center">
-        <div className="w-14 h-14 rounded-full bg-gray-100 flex items-center justify-center mb-4">
-          <svg className="w-7 h-7 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-          </svg>
-        </div>
-        <p className="text-gray-600 font-medium">No mitigation measures assigned yet</p>
-        <p className="text-gray-400 text-sm mt-1">
-          {isFacilitator
-            ? 'Approved risks with mitigation measures will appear here.'
-            : 'Approved risks with measures assigned to your organization will appear here.'}
-        </p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+  const hasFilters = !!(orgFilterDropdown || consortiumFilterDropdown);
+  const filterRow = hasFilters && (
+    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      {risks.length > 0 && (
         <p className="text-sm text-gray-500">
           {displayedRisks.length} approved risk{displayedRisks.length !== 1 ? 's' : ''} with mitigation measures
           {isFacilitator
             ? orgFilter === 'mine' ? ' assigned to your organization.' : '.'
             : ' assigned to your organization.'}
         </p>
-        <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
-          {consortiumFilterDropdown}
-          {orgFilterDropdown}
+      )}
+      <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto sm:ml-auto">
+        {consortiumFilterDropdown}
+        {orgFilterDropdown}
+      </div>
+    </div>
+  );
+
+  if (risks.length === 0) {
+    return (
+      <div className="space-y-4">
+        {filterRow}
+        <div className="flex flex-col items-center justify-center py-16 text-center">
+          <div className="w-14 h-14 rounded-full bg-gray-100 flex items-center justify-center mb-4">
+            <svg className="w-7 h-7 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+            </svg>
+          </div>
+          <p className="text-gray-600 font-medium">No mitigation measures assigned yet</p>
+          <p className="text-gray-400 text-sm mt-1">
+            {isFacilitator
+              ? 'Approved risks with mitigation measures will appear here.'
+              : 'Approved risks with measures assigned to your organization will appear here.'}
+          </p>
         </div>
       </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {filterRow}
 
       {displayedRisks.length === 0 && (
         <div className="flex flex-col items-center justify-center py-16 text-center">
