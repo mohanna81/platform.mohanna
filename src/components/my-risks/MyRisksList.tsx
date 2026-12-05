@@ -253,6 +253,15 @@ const MyRisksList = ({ statusFilter, refreshKey, targetRiskId, initialOwnedFilte
     return (risk.ownerOrganizations || []).some((o) => getOrgId(o) === user.organizationId);
   }, [user?.organizationId]);
 
+  // Whether this Organization User's own org actually submitted the risk --
+  // distinct from orgRoles, which a Facilitator can assign to OTHER
+  // organizations (e.g. for a cross-org mitigation task) and which is why
+  // risks from unrelated orgs/consortia can otherwise show up here.
+  const isMyOrgRisk = useCallback((risk: Risk) => {
+    if (!user?.organizationId) return false;
+    return (risk.organization || []).some((o) => getOrgId(o) === user.organizationId);
+  }, [user?.organizationId]);
+
   const filterRisks = useCallback((risks: Risk[]) => {
     // Apply status filter
     let filtered = risks;
@@ -261,6 +270,16 @@ const MyRisksList = ({ statusFilter, refreshKey, targetRiskId, initialOwnedFilte
     else if (statusFilter === 'Rejected') filtered = filtered.filter(r => r.status === 'Rejected');
     else if (statusFilter === 'Shared') filtered = filtered.filter(r => r.status === 'Approved');
 
+    // All Risks deliberately includes every risk this org has ANY role on
+    // (via orgRoles/ownerOrganizations) -- a cross-org mitigation
+    // assignment is meant to be visible there. The other four status tabs
+    // are "my organization's own submissions", so they're narrowed to
+    // risks this org actually created, not ones it was merely later
+    // assigned a mitigation role on.
+    if (isOrgUser && statusFilter !== 'All Risks') {
+      filtered = filtered.filter(isMyOrgRisk);
+    }
+
     // Ownership dropdown only exists on All Risks/Shared -- don't let a
     // value picked there silently keep filtering other tabs that have no
     // visible control to explain why.
@@ -268,7 +287,7 @@ const MyRisksList = ({ statusFilter, refreshKey, targetRiskId, initialOwnedFilte
     if (showOwnershipFilter && ownershipFilter === 'owned') filtered = filtered.filter(isOwnedByUser);
 
     return filtered;
-  }, [statusFilter, ownershipFilter, isOwnedByUser]);
+  }, [statusFilter, ownershipFilter, isOwnedByUser, isOrgUser, isMyOrgRisk]);
 
   const refreshRisks = useCallback(async () => {
     setLoadingState({
