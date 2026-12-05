@@ -593,37 +593,37 @@ function RiskReviewContent() {
   return (
     <Layout>
       <div className="min-h-screen px-2 sm:px-3 md:px-4 max-w-screen-xl mx-auto py-6">
-        {/* Header and Filters Row */}
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6 w-full">
-          <div className="flex flex-col gap-2">
-            <h1 className="text-2xl sm:text-3xl font-bold text-black flex-shrink-0">Risk Review</h1>
-            {isAdminOrSuper && (
-              <div className="flex items-center gap-2 text-sm text-blue-600 bg-blue-50 px-3 py-1 rounded-full">
-                <svg width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
-                  <path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16zm.93-9.412-1 4.705c-.07.34.029.533.304.533.194 0 .487-.07.686-.246l-.088.416c-.287.346-.92.598-1.465.598-.703 0-1.002-.422-.808-1.319l.738-3.468c.064-.293.006-.399-.287-.47l-.451-.081.082-.381 2.29-.287zM8 5.5a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/>
-                </svg>
-                <span className="font-medium">Admin Access - Viewing all risks across all consortia and organizations</span>
-              </div>
-            )}
-          </div>
-          <div className="flex flex-row flex-wrap gap-2 md:gap-3 w-full md:w-auto md:justify-end items-center">
-            <Dropdown options={consortia} value={consortium} onChange={setConsortium} size="md" className="min-w-[160px] md:min-w-[180px] bg-white" />
-            <Dropdown options={CATEGORIES} value={category} onChange={setCategory} size="md" className="min-w-[140px] md:min-w-[160px] bg-white" />
-            <Dropdown options={STATUSES} value={status} onChange={setStatus} size="md" className="min-w-[100px] md:min-w-[120px] bg-white" />
-            <Dropdown options={organizations} value={organization} onChange={setOrganization} size="md" className="min-w-[160px] md:min-w-[180px] bg-white" />
-            <Dropdown options={LAST_UPDATED_OPTIONS} value={lastUpdated} onChange={setLastUpdated} size="md" className="min-w-[140px] md:min-w-[160px] bg-white" />
-            <div className="relative w-full md:w-[220px]">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
-                <svg width="18" height="18" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 1 0 6.5 6.5a7.5 7.5 0 0 0 10.6 10.6z"/></svg>
-              </span>
-              <InputField
-                placeholder="Search risks..."
-                value={search}
-                onChange={setSearch}
-                size="md"
-                className="w-full pl-10 bg-white"
-              />
+        {/* Header */}
+        <div className="flex flex-col gap-2 mb-4 w-full">
+          <h1 className="text-2xl sm:text-3xl font-bold text-black flex-shrink-0">Risk Review</h1>
+          {isAdminOrSuper && (
+            <div className="flex items-center gap-2 text-sm text-blue-600 bg-blue-50 px-3 py-1 rounded-full w-fit">
+              <svg width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                <path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16zm.93-9.412-1 4.705c-.07.34.029.533.304.533.194 0 .487-.07.686-.246l-.088.416c-.287.346-.92.598-1.465.598-.703 0-1.002-.422-.808-1.319l.738-3.468c.064-.293.006-.399-.287-.47l-.451-.081.082-.381 2.29-.287zM8 5.5a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/>
+              </svg>
+              <span className="font-medium">Admin Access - Viewing all risks across all consortia and organizations</span>
             </div>
+          )}
+        </div>
+
+        {/* Filters toolbar */}
+        <div className="flex flex-wrap items-center gap-2.5 bg-white border border-gray-200 rounded-xl shadow-sm p-3 mb-6 w-full">
+          <Dropdown options={consortia} value={consortium} onChange={setConsortium} size="md" className="w-full sm:w-auto min-w-[160px] bg-white" />
+          <Dropdown options={CATEGORIES} value={category} onChange={setCategory} size="md" className="w-full sm:w-auto min-w-[150px] bg-white" />
+          <Dropdown options={STATUSES} value={status} onChange={setStatus} size="md" className="w-full sm:w-auto min-w-[110px] bg-white" />
+          <Dropdown options={organizations} value={organization} onChange={setOrganization} size="md" className="w-full sm:w-auto min-w-[160px] bg-white" />
+          <Dropdown options={LAST_UPDATED_OPTIONS} value={lastUpdated} onChange={setLastUpdated} size="md" className="w-full sm:w-auto min-w-[150px] bg-white" />
+          <div className="relative flex-1 min-w-[200px] w-full sm:w-auto">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+              <svg width="18" height="18" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 1 0 6.5 6.5a7.5 7.5 0 0 0 10.6 10.6z"/></svg>
+            </span>
+            <InputField
+              placeholder="Search risks..."
+              value={search}
+              onChange={setSearch}
+              size="md"
+              className="w-full pl-10 bg-white"
+            />
           </div>
         </div>
         {/* Tabs */}
