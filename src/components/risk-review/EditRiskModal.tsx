@@ -658,7 +658,7 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
               value={form.title}
               onChange={val => handleChange('title', val)}
               required
-              disabled={!isFacilitator}
+              disabled={!isFacilitator && orgUserLocked}
             />
             
             <Dropdown
@@ -677,7 +677,7 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
               value={form.category}
               onChange={val => handleChange('category', val)}
               required
-              disabled={!isFacilitator}
+              disabled={!isFacilitator && orgUserLocked}
             />
             
             <TextArea
@@ -686,7 +686,7 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
               onChange={val => handleChange('statement', val)}
               required
               rows={3}
-              disabled={!isFacilitator}
+              disabled={!isFacilitator && orgUserLocked}
             />
           </div>
 
@@ -703,7 +703,7 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
                 onChange={val => handleChange('likelihood', val)}
                 required
                 fullWidth
-                disabled={!isFacilitator}
+                disabled={!isFacilitator && orgUserLocked}
               />
               <Dropdown
                 label="Severity (Impact)"
@@ -712,7 +712,7 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
                 onChange={val => handleChange('severity', val)}
                 required
                 fullWidth
-                disabled={!isFacilitator}
+                disabled={!isFacilitator && orgUserLocked}
               />
               <InputField
                 label="Risk Score"
@@ -732,7 +732,7 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
               value={form.trigger}
               onChange={val => handleChange('trigger', val)}
               rows={3}
-              disabled={!isFacilitator}
+              disabled={!isFacilitator && orgUserLocked}
             />
             
             <Toggle
