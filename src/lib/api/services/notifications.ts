@@ -8,6 +8,7 @@ export type NotificationType =
   | 'new_meeting'
   | 'new_action_item'
   | 'action_item_comment'
+  | 'action_item_reply'
   | 'meeting_minutes'
   | 'mitigation_status_change'
   | 'new_mitigation_measure'
