@@ -135,11 +135,14 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
   // Check if user is a facilitator or admin (both can update tracking)
   const isFacilitator = user?.role === 'Facilitator' || user?.role === 'Admin' || user?.role === 'Super_user';
 
-  // Organization Users can edit a risk while it's still a Draft, and can
-  // revise it again once Rejected (to fix it up before resubmitting) --
-  // once submitted (Pending/Approved/Closed), the Mitigation/Preventive/
-  // Reactive fields below (the only ones they're allowed to touch at all)
-  // become read-only for them. Facilitators/Admins are unaffected.
+  // Organization Users can edit a risk's basic info (title, category,
+  // statement, likelihood/severity, trigger indicator) while it's still a
+  // Draft, and can revise it again once Rejected (to fix it up before
+  // resubmitting) -- once submitted (Pending/Approved/Closed), those fields
+  // become read-only for them. Facilitators/Admins are unaffected. The
+  // Mitigation/Preventive/Reactive Measures fields (and everything in
+  // Organization Roles below them) are Facilitator-only at every stage --
+  // an Organization User never edits those, Draft included.
   const orgUserLocked = user?.role === 'Organization User' && riskStatus !== 'Draft' && riskStatus !== 'Rejected';
 
   // Who can update a given organization's mitigation tracking status
@@ -748,7 +751,7 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
               value={form.mitigation}
               onChange={val => handleChange('mitigation', val)}
               rows={3}
-              disabled={orgUserLocked}
+              disabled={!isFacilitator}
             />
           </div>
 
@@ -761,7 +764,7 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
               value={form.preventive}
               onChange={val => handleChange('preventive', val)}
               rows={3}
-              disabled={orgUserLocked}
+              disabled={!isFacilitator}
             />
 
             <TextArea
@@ -769,7 +772,7 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
               value={form.reactive}
               onChange={val => handleChange('reactive', val)}
               rows={3}
-              disabled={orgUserLocked}
+              disabled={!isFacilitator}
             />
           </div>
 
