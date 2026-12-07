@@ -12,7 +12,7 @@ export type AssignActionFormData = {
   title: string;
   description: string;
   consortium: string;
-  assignTo: string; // Organization (required)
+  assignTo: string[]; // Organization(s) -- one or more required
   assignToUsers: string[]; // Users (one or more required)
   date: string;
   relatedRisks: string[];
@@ -26,10 +26,10 @@ interface AssignActionModalProps {
   orgOptions: { value: string; label: string }[];
   rawConsortia?: Consortium[];
   userOptions: { value: string; label: string }[];
-  // Called whenever the consortium or the assigned organization changes,
+  // Called whenever the consortium or the assigned organization(s) change,
   // with both current values, so the parent can refetch the user list
   // scoped to whichever of them narrows it furthest.
-  onFilterChange?: (consortiumId: string, organizationId: string) => void;
+  onFilterChange?: (consortiumId: string, organizationIds: string[]) => void;
 }
 
 const AssignActionModal: React.FC<AssignActionModalProps> = ({
@@ -46,7 +46,7 @@ const AssignActionModal: React.FC<AssignActionModalProps> = ({
     title: '',
     description: '',
     consortium: '',
-    assignTo: '',
+    assignTo: [],
     assignToUsers: [],
     date: '',
     relatedRisks: [],
@@ -80,11 +80,11 @@ const AssignActionModal: React.FC<AssignActionModalProps> = ({
                 return false;
               })
             : false;
-          // Once an organization is selected, narrow risks down further to
-          // the ones that organization is actually related to.
-          const inOrg = !form.assignTo || (Array.isArray(r.organization) && r.organization.some((o: unknown) => {
+          // Once one or more organizations are selected, narrow risks down
+          // further to the ones any of those organizations is related to.
+          const inOrg = form.assignTo.length === 0 || (Array.isArray(r.organization) && r.organization.some((o: unknown) => {
             const id = typeof o === 'string' ? o : (o as { _id?: string; id?: string })?._id || (o as { _id?: string; id?: string })?.id;
-            return id === form.assignTo;
+            return !!id && form.assignTo.includes(id);
           }));
           return isApproved && inConsortium && inOrg;
         });
@@ -109,7 +109,7 @@ const AssignActionModal: React.FC<AssignActionModalProps> = ({
       title: '',
       description: '',
       consortium: '',
-      assignTo: '',
+      assignTo: [],
       assignToUsers: [],
       date: '',
       relatedRisks: [],
@@ -126,22 +126,30 @@ const AssignActionModal: React.FC<AssignActionModalProps> = ({
     }
   }, [isOpen, orgOptions, consortiumOptions]);
 
-  const handleChange = (field: keyof AssignActionFormData, value: string) => {
+  const handleChange = (field: Exclude<keyof AssignActionFormData, 'assignTo' | 'assignToUsers' | 'relatedRisks'>, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }));
-    
-    // If consortium changes, clear org, users, risks and notify parent
-    if (field === 'consortium') {
-      setForm(prev => ({ ...prev, assignTo: '', assignToUsers: [], relatedRisks: [] }));
-      onFilterChange?.(value, '');
-    }
 
-    // If the assigned organization changes, the previously selected
-    // assignees may no longer belong to it -- clear them and notify the
-    // parent to refetch the user list scoped to the new organization.
-    if (field === 'assignTo') {
-      setForm(prev => ({ ...prev, assignToUsers: [] }));
-      onFilterChange?.(form.consortium, value);
+    // If consortium changes, clear orgs, users, risks and notify parent
+    if (field === 'consortium') {
+      setForm(prev => ({ ...prev, assignTo: [], assignToUsers: [], relatedRisks: [] }));
+      onFilterChange?.(value, []);
     }
+  };
+
+  // Adding/removing an assigned organization may change which users
+  // qualify as assignees -- clear the previously selected ones and notify
+  // the parent to refetch the user list scoped to the new org selection.
+  const addOrg = (orgId: string) => {
+    if (!orgId || form.assignTo.includes(orgId)) return;
+    const updated = [...form.assignTo, orgId];
+    setForm(prev => ({ ...prev, assignTo: updated, assignToUsers: [] }));
+    onFilterChange?.(form.consortium, updated);
+  };
+
+  const removeOrg = (orgId: string) => {
+    const updated = form.assignTo.filter(id => id !== orgId);
+    setForm(prev => ({ ...prev, assignTo: updated, assignToUsers: [] }));
+    onFilterChange?.(form.consortium, updated);
   };
 
 
@@ -175,29 +183,50 @@ const AssignActionModal: React.FC<AssignActionModalProps> = ({
             rows={3}
           />
         </div>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-2">
-          <div>
-            <label className="block text-sm font-semibold text-[#0b1320] mb-1">Consortium</label>
-            <Dropdown
-              options={consortiumOptions}
-              value={form.consortium}
-              onChange={(v) => handleChange('consortium', v)}
-              required
-              fullWidth
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-semibold text-[#0b1320] mb-1">Assign To Organization</label>
-            <Dropdown
-              options={filteredOrgOptions}
-              placeholder={!form.consortium ? 'Select a consortium first' : filteredOrgOptions.length === 0 ? 'No organizations in this consortium' : 'Select organization'}
-              value={form.assignTo}
-              onChange={(v) => handleChange('assignTo', v)}
-              required
-              fullWidth
-              disabled={!form.consortium || filteredOrgOptions.length === 0}
-            />
-          </div>
+        <div className="mb-2">
+          <label className="block text-sm font-semibold text-[#0b1320] mb-1">Consortium</label>
+          <Dropdown
+            options={consortiumOptions}
+            value={form.consortium}
+            onChange={(v) => handleChange('consortium', v)}
+            required
+            fullWidth
+          />
+        </div>
+
+        {/* Assign To Organization(s) — multi-select */}
+        <div className="mb-2">
+          <label className="block text-sm font-semibold text-[#0b1320] mb-1">
+            Assign To Organization(s) <span className="text-red-500">*</span>
+          </label>
+          <Dropdown
+            options={filteredOrgOptions.filter(o => !form.assignTo.includes(o.value))}
+            placeholder={!form.consortium ? 'Select a consortium first' : filteredOrgOptions.length === 0 ? 'No organizations in this consortium' : 'Select an organization to add'}
+            value=""
+            onChange={addOrg}
+            fullWidth
+            disabled={!form.consortium || filteredOrgOptions.length === 0}
+          />
+          {form.assignTo.length > 0 && (
+            <div className="mt-2 space-y-1">
+              {form.assignTo.map((orgId, idx) => {
+                const org = filteredOrgOptions.find(o => o.value === orgId) || orgOptions.find(o => o.value === orgId);
+                return (
+                  <div key={orgId} className="flex items-center justify-between bg-indigo-50 border border-indigo-200 px-3 py-1.5 rounded-lg text-sm">
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex items-center justify-center w-5 h-5 bg-indigo-500 text-white rounded-full text-[10px] font-bold flex-shrink-0">{idx + 1}</span>
+                      <span className="text-gray-800 font-medium">{org?.label || orgId}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => removeOrg(orgId)}
+                      className="text-red-500 hover:text-red-700 font-bold ml-2 text-base leading-none"
+                    >×</button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
         {/* Related Risks */}
         <div className="mb-2">

@@ -15,7 +15,7 @@ export interface CreateActionItemRequest {
   createdBy?: string;
   assignToUser?: string;
   assignToUserModel?: string;
-  organization?: string;
+  organization?: string | string[];
   organizationUser?: string[];
 }
 

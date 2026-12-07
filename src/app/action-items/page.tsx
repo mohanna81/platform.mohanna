@@ -326,11 +326,12 @@ function ActionItemsContent() {
   // organization. Facilitators (and other non-org-scoped roles) always show
   // once in the consortium; only Organization User accounts are narrowed
   // down to the selected organization.
-  const fetchUsersByConsortium = useCallback(async (consortiumId: string, organizationId: string = '') => {
+  const fetchUsersByConsortium = useCallback(async (consortiumId: string, organizationId: string | string[] = '') => {
     if (!consortiumId) {
       setUserOptions([]);
       return;
     }
+    const organizationIds = (Array.isArray(organizationId) ? organizationId : [organizationId]).filter(Boolean);
 
     try {
       const usersRes = await userService.getUsers();
@@ -338,8 +339,8 @@ function ActionItemsContent() {
         const filteredUsers = usersRes.data.filter((user: User) => {
           const inConsortium = user.consortia && Array.isArray(user.consortia) && user.consortia.includes(consortiumId);
           if (!inConsortium) return false;
-          if (organizationId && user.role === 'Organization User') {
-            return Array.isArray(user.organizations) && user.organizations.includes(organizationId);
+          if (organizationIds.length > 0 && user.role === 'Organization User') {
+            return Array.isArray(user.organizations) && organizationIds.some(id => user.organizations.includes(id));
           }
           return true;
         });
@@ -438,9 +439,9 @@ function ActionItemsContent() {
 
 
   // Function to handle consortium/organization changes in the assign modal
-  const handleAssignFilterChange = (consortiumId: string, organizationId: string) => {
+  const handleAssignFilterChange = (consortiumId: string, organizationIds: string[]) => {
     if (consortiumId) {
-      fetchUsersByConsortium(consortiumId, organizationId);
+      fetchUsersByConsortium(consortiumId, organizationIds);
     } else {
       clearUserOptions();
     }
@@ -505,6 +506,10 @@ function ActionItemsContent() {
   const handleCloseAssignModal = () => setShowAssignModal(false);
   const handleSubmitAssign = async (form: AssignActionFormData) => {
     try {
+      if (!form.assignTo || form.assignTo.length === 0) {
+        showToast.error('Please select at least one organization to assign the action item to');
+        return;
+      }
       if (!form.assignToUsers || form.assignToUsers.length === 0) {
         showToast.error('Please select at least one user to assign the action item to');
         return;
