@@ -275,12 +275,14 @@ const MyRisksList = ({ statusFilter, refreshKey, targetRiskId, initialOwnedFilte
     else if (statusFilter === 'Rejected') filtered = filtered.filter(r => r.status === 'Rejected');
     else if (statusFilter === 'Shared') filtered = filtered.filter(r => r.status === 'Approved');
 
-    // Governance: a Draft is a work in progress that hasn't been submitted
-    // yet -- only the teammate who created it should ever see it, even
-    // other users in the same organization. Applies to every tab (All
-    // Risks included), since All Risks otherwise surfaces every status.
+    // Governance: a Draft hasn't been submitted yet, and a Rejected risk is
+    // back in its creator's hands to revise -- in both cases only the
+    // teammate who created it should ever see it, even other users in the
+    // same organization. Applies to every tab (All Risks included), since
+    // All Risks otherwise surfaces every status.
+    const PRIVATE_STATUSES = ['Draft', 'Rejected'];
     if (isOrgUser) {
-      filtered = filtered.filter(r => r.status !== 'Draft' || getOrgId(r.createdBy as unknown as { _id?: string; id?: string }) === user?.id);
+      filtered = filtered.filter(r => !PRIVATE_STATUSES.includes(r.status) || getOrgId(r.createdBy as unknown as { _id?: string; id?: string }) === user?.id);
     }
 
     // All Risks deliberately includes every risk this org has ANY role on
