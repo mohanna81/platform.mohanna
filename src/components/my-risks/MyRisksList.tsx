@@ -275,6 +275,14 @@ const MyRisksList = ({ statusFilter, refreshKey, targetRiskId, initialOwnedFilte
     else if (statusFilter === 'Rejected') filtered = filtered.filter(r => r.status === 'Rejected');
     else if (statusFilter === 'Shared') filtered = filtered.filter(r => r.status === 'Approved');
 
+    // Governance: a Draft is a work in progress that hasn't been submitted
+    // yet -- only the teammate who created it should ever see it, even
+    // other users in the same organization. Applies to every tab (All
+    // Risks included), since All Risks otherwise surfaces every status.
+    if (isOrgUser) {
+      filtered = filtered.filter(r => r.status !== 'Draft' || getOrgId(r.createdBy as unknown as { _id?: string; id?: string }) === user?.id);
+    }
+
     // All Risks deliberately includes every risk this org has ANY role on
     // (via orgRoles/ownerOrganizations) -- a cross-org mitigation
     // assignment is meant to be visible there. The other four status tabs
@@ -292,7 +300,7 @@ const MyRisksList = ({ statusFilter, refreshKey, targetRiskId, initialOwnedFilte
     if (showOwnershipFilter && ownershipFilter === 'owned') filtered = filtered.filter(isOwnedByUser);
 
     return filtered;
-  }, [statusFilter, ownershipFilter, isOwnedByUser, isOrgUser, isMyOrgRisk]);
+  }, [statusFilter, ownershipFilter, isOwnedByUser, isOrgUser, isMyOrgRisk, user?.id]);
 
   const refreshRisks = useCallback(async () => {
     setLoadingState({
