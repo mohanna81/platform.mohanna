@@ -25,6 +25,7 @@ interface Risk {
       name?: string;
       _id?: string;
     };
+    measures?: string[];
   }>;
   mitigationMeasures?: string;
   preventiveMeasures?: string;
@@ -49,35 +50,37 @@ const renderOrganizationRoles = (orgRoles: unknown) => {
     return <li className="text-sm text-gray-500">No roles assigned</li>;
   }
 
-  const organizationsWithRoles = orgRoles.filter((roleObj: { role?: string; organization?: { name?: string; _id?: string } }) => {
-    return roleObj && 
-           typeof roleObj === 'object' && 
-           'role' in roleObj && 
-           roleObj.role && 
-           roleObj.role.trim() !== '' &&
-           'organization' in roleObj && 
-           roleObj.organization;
+  type RoleEntry = { role?: string; organization?: { name?: string; _id?: string }; measures?: string[] };
+
+  // Each org has ONE orgRoles entry carrying ALL of its measures in
+  // `measures[]` -- `role` is just a single-string fallback label (or the
+  // first measure's text, depending on how it was saved). Rendering only
+  // `.role` showed just one line per organization even when several
+  // measures were assigned to it; this now renders every measure.
+  const lines: { key: string; orgName: string; text: string }[] = [];
+  (orgRoles as RoleEntry[]).forEach((roleObj, idx) => {
+    if (!roleObj || typeof roleObj !== 'object' || !roleObj.organization?.name) return;
+    const orgName = roleObj.organization.name;
+    const orgId = roleObj.organization._id || String(idx);
+    const measures = (roleObj.measures || []).map((m) => m?.trim()).filter((m): m is string => !!m);
+    if (measures.length > 0) {
+      measures.forEach((text, mIdx) => lines.push({ key: `${orgId}-${mIdx}`, orgName, text }));
+    } else if (roleObj.role && roleObj.role.trim() !== '') {
+      lines.push({ key: orgId, orgName, text: roleObj.role });
+    }
   });
 
-  if (organizationsWithRoles.length === 0) {
+  if (lines.length === 0) {
     return <li className="text-sm text-gray-500">No organizations with defined roles</li>;
   }
 
-  return organizationsWithRoles.map((roleObj: { role: string; organization: { name?: string; _id?: string } }, idx: number) => {
-    const roleString = roleObj.role;
-    const orgName = roleObj.organization?.name;
-    
-    if (orgName && roleString) {
-      return (
-        <li key={roleObj.organization?._id || idx} className="text-sm flex items-center gap-2 py-1">
-          <div className="w-2 h-2 bg-blue-500 rounded-full flex-shrink-0"></div>
-          <span className="font-medium text-gray-900">{orgName}:</span>
-          <span className="text-gray-600">{roleString}</span>
-        </li>
-      );
-    }
-    return null;
-  }).filter(Boolean);
+  return lines.map(({ key, orgName, text }) => (
+    <li key={key} className="text-sm flex items-center gap-2 py-1">
+      <div className="w-2 h-2 bg-blue-500 rounded-full flex-shrink-0"></div>
+      <span className="font-medium text-gray-900">{orgName}:</span>
+      <span className="text-gray-600">{text}</span>
+    </li>
+  ));
 };
 
 // Status configuration
