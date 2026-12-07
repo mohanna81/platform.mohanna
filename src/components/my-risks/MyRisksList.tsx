@@ -256,11 +256,16 @@ const MyRisksList = ({ statusFilter, refreshKey, targetRiskId, initialOwnedFilte
   // Whether this Organization User's own org actually submitted the risk --
   // distinct from orgRoles, which a Facilitator can assign to OTHER
   // organizations (e.g. for a cross-org mitigation task) and which is why
-  // risks from unrelated orgs/consortia can otherwise show up here.
+  // risks from unrelated orgs/consortia can otherwise show up here. Also
+  // falls back to "did I personally create this" -- NewRiskModal used to
+  // submit an empty organization[] on every risk it created (a stale TODO),
+  // so risks created before that was fixed have no organization match at
+  // all and would otherwise never pass this filter.
   const isMyOrgRisk = useCallback((risk: Risk) => {
+    if (user?.id && getOrgId(risk.createdBy as unknown as { _id?: string; id?: string }) === user.id) return true;
     if (!user?.organizationId) return false;
     return (risk.organization || []).some((o) => getOrgId(o) === user.organizationId);
-  }, [user?.organizationId]);
+  }, [user?.id, user?.organizationId]);
 
   const filterRisks = useCallback((risks: Risk[]) => {
     // Apply status filter

@@ -223,7 +223,12 @@ const NewRiskModal: React.FC<NewRiskModalProps> = ({ isOpen, onClose, editMode =
           title,
           category,
           consortium: consortium ? [consortium] : [],
-          organization: [], // TODO: Add organization selection if needed
+          // The submitting organization -- used (among other things) to tell
+          // "my org's own submission" apart from a risk this org was merely
+          // later assigned a mitigation role on. This used to always send []
+          // regardless of who was creating the risk, which silently broke
+          // that distinction for every Organization User-created risk.
+          organization: user?.organizationId ? [user.organizationId] : [],
           statement,
           likelihood,
           severity,
