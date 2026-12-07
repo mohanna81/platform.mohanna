@@ -145,6 +145,13 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
   // an Organization User never edits those, Draft included.
   const orgUserLocked = user?.role === 'Organization User' && riskStatus !== 'Draft' && riskStatus !== 'Rejected';
 
+  // Before a risk has even been submitted for review there's nothing in
+  // Mitigation/Response Measures/Organization Roles for a Facilitator to
+  // have assigned yet -- an Organization User editing their own Draft or
+  // Rejected risk doesn't just have these fields locked, they're hidden
+  // entirely, since there's nothing there for them to see at this stage.
+  const hideMitigationForOrgUser = user?.role === 'Organization User' && (riskStatus === 'Draft' || riskStatus === 'Rejected');
+
   // Who can update a given organization's mitigation tracking status
   // (enforced server-side too) — Facilitators/Admins oversee every org, but
   // an Organization User may only update their own. Everyone can still see
@@ -746,19 +753,22 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
               className="py-2"
             />
             
-            <TextArea
-              label="Mitigation"
-              value={form.mitigation}
-              onChange={val => handleChange('mitigation', val)}
-              rows={3}
-              disabled={!isFacilitator}
-            />
+            {!hideMitigationForOrgUser && (
+              <TextArea
+                label="Mitigation"
+                value={form.mitigation}
+                onChange={val => handleChange('mitigation', val)}
+                rows={3}
+                disabled={!isFacilitator}
+              />
+            )}
           </div>
 
           {/* Response Measures Section */}
+          {!hideMitigationForOrgUser && (
           <div className="space-y-4">
             <h3 className="text-lg font-semibold text-gray-900 border-b border-gray-200 pb-2">Response Measures</h3>
-            
+
             <TextArea
               label="Preventive Measures"
               value={form.preventive}
@@ -775,8 +785,10 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
               disabled={!isFacilitator}
             />
           </div>
+          )}
 
           {/* Organization Roles Section */}
+          {!hideMitigationForOrgUser && (
           <div className="space-y-4">
             {isFacilitator && (
               <div className="pb-2">
@@ -955,6 +967,7 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
               }
             })()}
           </div>
+          )}
 
           {/* Action Buttons */}
           <div className="flex justify-end gap-2 mt-6 pt-4 border-t border-gray-200">
