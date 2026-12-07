@@ -47,11 +47,12 @@ const RiskCard: React.FC<{
   const [auditOpen, setAuditOpen] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
   const styles = statusStyle[risk.status] || statusStyle.Draft;
-  // Organization Users can only edit a risk while it's still a Draft —
-  // once submitted (Pending/Approved/Rejected/Closed) it's out of their
-  // hands. Facilitators are a separate, unrestricted permission path.
+  // Organization Users can edit a risk while it's still a Draft, and can
+  // revise+resubmit it once Rejected -- once it's Pending/Approved/Closed
+  // it's out of their hands. Facilitators are a separate, unrestricted
+  // permission path.
   const canEdit = onEdit && (
-    (userRole === 'Organization User' && risk.status === 'Draft') ||
+    (userRole === 'Organization User' && (risk.status === 'Draft' || risk.status === 'Rejected')) ||
     userRole === 'Facilitator'
   );
   const isTriggered = risk.triggerStatus === 'Triggered';

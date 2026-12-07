@@ -135,11 +135,12 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
   // Check if user is a facilitator or admin (both can update tracking)
   const isFacilitator = user?.role === 'Facilitator' || user?.role === 'Admin' || user?.role === 'Super_user';
 
-  // Organization Users can only edit a risk while it's still a Draft
-  // (enforced server-side too) — once submitted, the Mitigation/Preventive/
+  // Organization Users can edit a risk while it's still a Draft, and can
+  // revise it again once Rejected (to fix it up before resubmitting) --
+  // once submitted (Pending/Approved/Closed), the Mitigation/Preventive/
   // Reactive fields below (the only ones they're allowed to touch at all)
   // become read-only for them. Facilitators/Admins are unaffected.
-  const orgUserLocked = user?.role === 'Organization User' && riskStatus !== 'Draft';
+  const orgUserLocked = user?.role === 'Organization User' && riskStatus !== 'Draft' && riskStatus !== 'Rejected';
 
   // Who can update a given organization's mitigation tracking status
   // (enforced server-side too) — Facilitators/Admins oversee every org, but
@@ -561,6 +562,8 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
       const isOrgUser = user?.role === 'Organization User';
       if (isOrgUser && riskStatus === 'Draft') {
         newStatus = submitForReview ? 'Pending' : 'Draft';
+      } else if (isOrgUser && riskStatus === 'Rejected') {
+        newStatus = submitForReview ? 'Pending' : 'Rejected';
       }
 
       const response = await risksService.updateRisk(riskId, {
@@ -974,7 +977,16 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
                     {submitting ? 'Submitting...' : 'Submit for Review'}
                   </Button>
                 </>
-              ) : null /* Pending/Approved/Rejected/Closed — nothing to save, fields are locked above */
+              ) : riskStatus === 'Rejected' ? (
+                <>
+                  <Button type="submit" variant="outline" disabled={submitting} onClick={(e) => handleSubmit(e, false)}>
+                    {submitting ? 'Saving...' : 'Save Changes'}
+                  </Button>
+                  <Button type="button" variant="primary" disabled={submitting} onClick={(e) => handleSubmit(e, true)}>
+                    {submitting ? 'Submitting...' : 'Resubmit for Review'}
+                  </Button>
+                </>
+              ) : null /* Pending/Approved/Closed — nothing to save, fields are locked above */
             ) : (
               <Button type="submit" variant="primary" disabled={submitting}>{submitting ? 'Saving...' : 'Save Changes'}</Button>
             )}
