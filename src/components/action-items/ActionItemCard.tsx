@@ -34,6 +34,11 @@ interface ActionItemCardProps {
   // notification.
   isTarget?: boolean;
   openComments?: boolean;
+  // The specific comment/reply a comment or reply notification deep-linked
+  // to -- once comments are loaded, that one spot is scrolled to and
+  // highlighted instead of just the card/section in general.
+  targetCommentId?: string | null;
+  targetReplyId?: string | null;
 }
 
 const statusStyles: Record<string, string> = {
@@ -59,9 +64,12 @@ const ActionItemCard: React.FC<ActionItemCardProps> = ({
   onDelete,
   isTarget = false,
   openComments = false,
+  targetCommentId = null,
+  targetReplyId = null,
 }) => {
   const { user } = useAuth();
   const cardRef = React.useRef<HTMLDivElement | null>(null);
+  const highlightedEntryRef = React.useRef<HTMLDivElement | null>(null);
   const [comments, setComments] = React.useState<Comment[]>([]);
   const [loading, setLoading] = React.useState(false);
   const [commentText, setCommentText] = React.useState('');
@@ -133,6 +141,17 @@ const ActionItemCard: React.FC<ActionItemCardProps> = ({
     }, 100);
     return () => clearTimeout(timer);
   }, [isTarget, openComments]);
+
+  // Once comments have actually loaded, scroll to and highlight the
+  // specific comment/reply a notification pointed at, rather than leaving
+  // the Facilitator/assignee to find it among everything else here.
+  React.useEffect(() => {
+    if (!isTarget || !commentsLoaded || (!targetCommentId && !targetReplyId)) return;
+    const timer = setTimeout(() => {
+      highlightedEntryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [isTarget, commentsLoaded, targetCommentId, targetReplyId]);
 
   const handleAddComment = async () => {
     if (!commentText.trim() || !user) return;
@@ -390,8 +409,14 @@ const ActionItemCard: React.FC<ActionItemCardProps> = ({
              ) : !Array.isArray(comments) || comments.length === 0 ? (
                <div className="text-gray-500 text-sm mb-4 italic">No comments yet. Be the first to add a comment!</div>
              ) : (
-           comments.map((comment, commentIndex) => (
-            <div key={`${comment._id}-${commentIndex}`} className="bg-white border border-gray-200 rounded-lg p-4 mb-4 shadow-sm hover:shadow-md transition-shadow">
+           comments.map((comment, commentIndex) => {
+             const isHighlightedComment = isTarget && !targetReplyId && comment._id === targetCommentId;
+             return (
+            <div
+              key={`${comment._id}-${commentIndex}`}
+              ref={isHighlightedComment ? highlightedEntryRef : undefined}
+              className={`bg-white border rounded-lg p-4 mb-4 shadow-sm hover:shadow-md transition-shadow ${isHighlightedComment ? 'border-[#2a9d8f] ring-2 ring-inset ring-[#2a9d8f]/60' : 'border-gray-200'}`}
+            >
                             <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center">
                   <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center mr-2">
@@ -507,8 +532,14 @@ const ActionItemCard: React.FC<ActionItemCardProps> = ({
                )}
 
               {/* Replies */}
-              {comment.replies && Array.isArray(comment.replies) && comment.replies.map((reply, replyIndex) => (
-                <div key={`${comment._id}-reply-${reply._id}-${replyIndex}`} className="ml-6 mt-3 border-l-2 border-blue-200 pl-4 py-2 bg-blue-50 rounded-lg">
+              {comment.replies && Array.isArray(comment.replies) && comment.replies.map((reply, replyIndex) => {
+                const isHighlightedReply = isTarget && !!targetReplyId && reply._id === targetReplyId;
+                return (
+                <div
+                  key={`${comment._id}-reply-${reply._id}-${replyIndex}`}
+                  ref={isHighlightedReply ? highlightedEntryRef : undefined}
+                  className={`ml-6 mt-3 border-l-2 pl-4 py-2 rounded-lg ${isHighlightedReply ? 'border-[#2a9d8f] bg-[#2a9d8f]/10 ring-2 ring-inset ring-[#2a9d8f]/60' : 'border-blue-200 bg-blue-50'}`}
+                >
                   <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center">
                       <div className="w-6 h-6 bg-blue-200 rounded-full flex items-center justify-center mr-2">
@@ -580,9 +611,11 @@ const ActionItemCard: React.FC<ActionItemCardProps> = ({
                     </div>
                   )}
                 </div>
-              ))}
+                );
+              })}
             </div>
-          ))
+            );
+          })
         )}
 
                  {/* Add new comment */}

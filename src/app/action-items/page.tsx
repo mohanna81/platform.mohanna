@@ -38,9 +38,12 @@ function ActionItemsContent() {
 
   const isFullyLoaded = !loadingState.actionItems && !loadingState.userConsortia && !loadingState.consortia && !loadingState.organizations;
 
-  // Deep link from a notification (e.g. /action-items?actionItemId=...&openComments=1)
+  // Deep link from a notification (e.g.
+  // /action-items?actionItemId=...&openComments=1&commentId=...&replyId=...)
   const [targetActionItemId, setTargetActionItemId] = useState<string | null>(null);
   const [targetOpenComments, setTargetOpenComments] = useState(false);
+  const [targetCommentId, setTargetCommentId] = useState<string | null>(null);
+  const [targetReplyId, setTargetReplyId] = useState<string | null>(null);
   // Reactive to the URL's search params (unlike reading
   // window.location.search in a mount-only effect), so a notification
   // clicked from the global header bell while already on this page -- a
@@ -50,6 +53,8 @@ function ActionItemsContent() {
     const actionItemId = searchParams.get('actionItemId');
     if (actionItemId) setTargetActionItemId(actionItemId);
     setTargetOpenComments(searchParams.get('openComments') === '1');
+    setTargetCommentId(searchParams.get('commentId'));
+    setTargetReplyId(searchParams.get('replyId'));
   }, [searchParams]);
 
   // Helper function to check if an item should be marked as "At Risk"
@@ -821,6 +826,8 @@ function ActionItemsContent() {
                 onDelete={!authLoading && isCreatedBy(item, userId) ? () => { setItemToDelete(item); setConfirmDeleteOpen(true); } : undefined}
                 isTarget={targetActionItemId === item._id}
                 openComments={targetActionItemId === item._id && targetOpenComments}
+                targetCommentId={targetActionItemId === item._id ? targetCommentId : null}
+                targetReplyId={targetActionItemId === item._id ? targetReplyId : null}
               />
               );
             })
