@@ -139,11 +139,23 @@ export default function ConsortiumDetailPage() {
       const response = await userService.getUsers();
       if (response.success && response.data) {
         const orgId = org._id || org.id;
-        const filtered = response.data.filter((u: User) =>
-          (u.organizations || []).some((o: unknown) =>
-            typeof o === 'string' ? o === orgId : (o as { _id?: string; id?: string })?._id === orgId || (o as { _id?: string; id?: string })?.id === orgId
-          )
-        );
+        const consortiumId = id as string;
+        const matchesId = (o: unknown, targetId: string) =>
+          typeof o === 'string' ? o === targetId : (o as { _id?: string; id?: string })?._id === targetId || (o as { _id?: string; id?: string })?.id === targetId;
+        const filtered = response.data.filter((u: User) => {
+          const inOrg = (u.organizations || []).some((o: unknown) => matchesId(o, orgId));
+          if (!inOrg) return false;
+          // Org membership alone isn't scoped to a consortium -- also
+          // require this consortium, checked against both the user's
+          // currently active consortia AND (for a multi-role user) any of
+          // their other role assignments' consortia, so a user who's only
+          // in this org+consortium via a non-active role still shows up.
+          const inActiveConsortium = (u.consortia || []).some((c: unknown) => matchesId(c, consortiumId));
+          const inAssignedConsortium = (u.roleAssignments || []).some(a =>
+            (a.consortia || []).some(c => matchesId(c, consortiumId))
+          );
+          return inActiveConsortium || inAssignedConsortium;
+        });
         setOrgUsers(filtered);
       }
     } catch {
