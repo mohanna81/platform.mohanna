@@ -81,11 +81,23 @@ const AssignActionModal: React.FC<AssignActionModalProps> = ({
               })
             : false;
           // Once one or more organizations are selected, narrow risks down
-          // further to the ones any of those organizations is related to.
-          const inOrg = form.assignTo.length === 0 || (Array.isArray(r.organization) && r.organization.some((o: unknown) => {
-            const id = typeof o === 'string' ? o : (o as { _id?: string; id?: string })?._id || (o as { _id?: string; id?: string })?.id;
-            return !!id && form.assignTo.includes(id);
-          }));
+          // further to the ones any of those organizations is related to --
+          // either as the risk's submitting organization, or as an org with
+          // an actual mitigation role/measure assigned to it (an empty
+          // placeholder orgRoles entry with no role text or measures
+          // doesn't count, or every org in the consortium would match
+          // every risk).
+          const inOrg = form.assignTo.length === 0 || (
+            (Array.isArray(r.organization) && r.organization.some((o: unknown) => {
+              const id = typeof o === 'string' ? o : (o as { _id?: string; id?: string })?._id || (o as { _id?: string; id?: string })?.id;
+              return !!id && form.assignTo.includes(id);
+            })) ||
+            (Array.isArray(r.orgRoles) && r.orgRoles.some((role) => {
+              const id = role.organization?._id || (role.organization as unknown as { id?: string })?.id;
+              if (!id || !form.assignTo.includes(id)) return false;
+              return (role.measures || []).some((m) => m?.trim()) || !!role.role?.trim();
+            }))
+          );
           return isApproved && inConsortium && inOrg;
         });
         setAvailableRisks(approved);
