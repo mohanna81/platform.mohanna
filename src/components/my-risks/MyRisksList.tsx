@@ -279,13 +279,16 @@ const MyRisksList = ({ statusFilter, refreshKey, targetRiskId, initialOwnedFilte
     else if (statusFilter === 'Rejected') filtered = filtered.filter(r => r.status === 'Rejected');
     else if (statusFilter === 'Shared') filtered = filtered.filter(r => r.status === 'Approved');
 
-    // Governance: a Draft hasn't been submitted yet, a Pending risk is still
-    // awaiting a Facilitator's decision, and a Rejected risk is back in its
-    // creator's hands to revise -- in all three cases only the teammate who
-    // created it should ever see it, even other users in the same
-    // organization. Applies to every tab (All Risks included), since All
-    // Risks otherwise surfaces every status.
-    const PRIVATE_STATUSES = ['Draft', 'Pending', 'Rejected'];
+    // Governance: a Pending risk is still awaiting a Facilitator's decision,
+    // so only the teammate who created it should ever see it, even other
+    // users in the same organization. Applies to every tab (All Risks
+    // included), since All Risks otherwise surfaces every status.
+    //
+    // Draft and Rejected are deliberately NOT creator-only: a colleague in
+    // the same org with access to the same consortium can see a teammate's
+    // in-progress Draft, or help revise a Rejected risk (isMyOrgRisk below
+    // already requires that org+consortium match).
+    const PRIVATE_STATUSES = ['Pending'];
     if (isOrgUser) {
       filtered = filtered.filter(r => !PRIVATE_STATUSES.includes(r.status) || getOrgId(r.createdBy as unknown as { _id?: string; id?: string }) === user?.id);
     }
