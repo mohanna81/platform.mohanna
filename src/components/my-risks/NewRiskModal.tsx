@@ -32,11 +32,6 @@ interface NewRiskModalProps {
 
 const NewRiskModal: React.FC<NewRiskModalProps> = ({ isOpen, onClose, editMode = false, riskId, onUpdated }) => {
   const { user } = useAuth();
-  // An Organization User edits their own Draft/Rejected risk through this
-  // same modal, but Mitigation Measures (and everything a Facilitator
-  // manages) stays off-limits to them at every stage, same as the
-  // Facilitator-only Risk Review edit flow.
-  const hideMitigationForOrgUserEdit = editMode && user?.role === 'Organization User';
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('');
   const [consortium, setConsortium] = useState('');
@@ -182,7 +177,7 @@ const NewRiskModal: React.FC<NewRiskModalProps> = ({ isOpen, onClose, editMode =
     if (!statement.trim()) newErrors.statement = 'Risk statement is required.';
     if (!likelihood) newErrors.likelihood = 'Likelihood is required.';
     if (!severity) newErrors.severity = 'Severity is required.';
-    if (!hideMitigationForOrgUserEdit && !mitigation.trim()) newErrors.mitigation = 'Mitigation measure is required.';
+    if (!mitigation.trim()) newErrors.mitigation = 'Mitigation measure is required.';
     return newErrors;
   };
 
@@ -213,10 +208,7 @@ const NewRiskModal: React.FC<NewRiskModalProps> = ({ isOpen, onClose, editMode =
           likelihood,
           severity,
           triggerIndicator: trigger,
-          // Mitigation Measures is Facilitator-only -- the server rejects
-          // this field outright for an Organization User, so it's left out
-          // of the payload entirely rather than sent and blocked.
-          ...(hideMitigationForOrgUserEdit ? {} : { mitigationMeasures: mitigation }),
+          mitigationMeasures: mitigation,
           status: newStatus,
         } as unknown as Partial<Risk>);
         if (!response.success) {
@@ -378,17 +370,15 @@ const NewRiskModal: React.FC<NewRiskModalProps> = ({ isOpen, onClose, editMode =
           onChange={setTrigger}
           error={errors.trigger}
         />
-        {!hideMitigationForOrgUserEdit && (
-          <TextArea
-            label={<span>Mitigation Measures <span title="Actions to reduce the likelihood or impact of this risk" className="inline-flex items-center justify-center align-middle cursor-pointer text-gray-400 hover:text-gray-700 border border-gray-300 rounded-full w-4 h-4 text-xs ml-1">?</span></span>}
-            placeholder="Describe the actions to reduce the likelihood or impact of this risk"
-            value={mitigation}
-            onChange={setMitigation}
-            required
-            rows={3}
-            error={errors.mitigation}
-          />
-        )}
+        <TextArea
+          label={<span>Mitigation Measures <span title="Actions to reduce the likelihood or impact of this risk" className="inline-flex items-center justify-center align-middle cursor-pointer text-gray-400 hover:text-gray-700 border border-gray-300 rounded-full w-4 h-4 text-xs ml-1">?</span></span>}
+          placeholder="Describe the actions to reduce the likelihood or impact of this risk"
+          value={mitigation}
+          onChange={setMitigation}
+          required
+          rows={3}
+          error={errors.mitigation}
+        />
         <div className="flex justify-end gap-2 mt-6">
           <Button type="button" variant="secondary" onClick={() => onClose()} disabled={isSubmitting}>Cancel</Button>
           {editMode && originalRiskStatus === 'Draft' ? (
