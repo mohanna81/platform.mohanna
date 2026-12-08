@@ -68,18 +68,54 @@ export default function MitigationProgressCard({ stats, loading, subtitle = 'Rea
       <div className="mb-5">
         <div className="flex items-center justify-between mb-1.5">
           <span className="text-xs font-medium text-gray-600">Overall completion</span>
-          <span className="text-sm font-bold text-[#2a9d8f]">{s.progressPercent}%</span>
+          <span className="text-sm font-bold text-[#2a9d8f]">{s.progressPercent}% applied</span>
         </div>
-        <div className="h-2.5 w-full bg-gray-100 rounded-full overflow-hidden">
-          <div
-            className="h-full rounded-full transition-all duration-700 ease-out"
-            style={{
-              width: `${s.progressPercent}%`,
-              background: 'linear-gradient(90deg, #2a9d8f 0%, #38c9b6 100%)',
-            }}
-          />
+        {/* Stacked bar — one segment per status, proportional to its share
+            of the total, with a thin white divider between segments so
+            each section reads clearly instead of blending together. */}
+        <div className="flex h-3 w-full rounded-full overflow-hidden bg-gray-100">
+          {s.total > 0 && (
+            <>
+              {s.applied > 0 && (
+                <div
+                  className="h-full bg-emerald-500 border-r-2 border-white last:border-r-0 transition-all duration-700 ease-out"
+                  style={{ width: `${(s.applied / s.total) * 100}%` }}
+                  title={`Applied: ${s.applied}`}
+                />
+              )}
+              {s.inProgress > 0 && (
+                <div
+                  className="h-full bg-amber-400 border-r-2 border-white last:border-r-0 transition-all duration-700 ease-out"
+                  style={{ width: `${(s.inProgress / s.total) * 100}%` }}
+                  title={`In Progress: ${s.inProgress}`}
+                />
+              )}
+              {s.notStarted > 0 && (
+                <div
+                  className="h-full bg-gray-300 transition-all duration-700 ease-out"
+                  style={{ width: `${(s.notStarted / s.total) * 100}%` }}
+                  title={`Not Started: ${s.notStarted}`}
+                />
+              )}
+            </>
+          )}
         </div>
-        <p className="text-xs text-gray-400 mt-1">
+        {/* Legend — ties each bar color back to its label and exact count */}
+        <div className="flex items-center gap-4 mt-2 flex-wrap">
+          <span className="flex items-center gap-1.5 text-xs text-gray-600">
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block flex-shrink-0" />
+            Applied ({s.applied})
+          </span>
+          <span className="flex items-center gap-1.5 text-xs text-gray-600">
+            <span className="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block flex-shrink-0" />
+            In Progress ({s.inProgress})
+          </span>
+          <span className="flex items-center gap-1.5 text-xs text-gray-600">
+            <span className="w-2.5 h-2.5 rounded-full bg-gray-300 inline-block flex-shrink-0" />
+            Not Started ({s.notStarted})
+          </span>
+        </div>
+        <p className="text-xs text-gray-400 mt-2">
           {s.applied} of {s.total} measures applied
         </p>
       </div>
