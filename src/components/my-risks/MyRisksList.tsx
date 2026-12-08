@@ -2,7 +2,6 @@ import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { risksService, Risk } from '@/lib/api/services/risks';
 import RiskDetailsDrawer from './RiskDetailsDrawer';
 import NewRiskModal from './NewRiskModal';
-import EditRiskModal from '@/components/risk-review/EditRiskModal';
 import { showToast } from '@/lib/utils/toast';
 import RotatingMessageLoader from '@/components/common/RotatingMessageLoader';
 import RiskAuditModal from '@/components/common/RiskAuditModal';
@@ -236,9 +235,13 @@ const MyRisksList = ({ statusFilter, refreshKey, targetRiskId, initialOwnedFilte
   });
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedRisk, setSelectedRisk] = useState<Risk | null>(null);
-  const [editModalOpen, setEditModalOpen] = useState(false);
   const [selectedRiskForEdit, setSelectedRiskForEdit] = useState<Risk | null>(null);
-  const [newRiskEditOpen, setNewRiskEditOpen] = useState(false); // for Draft/Rejected via NewRiskModal
+  // Edit is only ever reachable for an Org User on a Draft/Rejected risk
+  // (canEdit gates the button to exactly that) and always for a
+  // Facilitator -- both go through NewRiskModal, which for an Org User
+  // additionally hides Mitigation Measures (Facilitator-only at every
+  // stage, same as Risk Review's own edit flow).
+  const [newRiskEditOpen, setNewRiskEditOpen] = useState(false);
   // Ownership dropdown (Organization User only) -- applies on top of
   // whichever status tab is active, rather than being its own tab.
   const [ownershipFilter, setOwnershipFilter] = useState<'all' | 'owned'>(initialOwnedFilter ? 'owned' : 'all');
@@ -358,12 +361,7 @@ const MyRisksList = ({ statusFilter, refreshKey, targetRiskId, initialOwnedFilte
 
   const handleEditRisk = (risk: Risk) => {
     setSelectedRiskForEdit(risk);
-    if (isOrgUser) {
-      setEditModalOpen(true);
-    } else {
-      // Facilitators use NewRiskModal
-      setNewRiskEditOpen(true);
-    }
+    setNewRiskEditOpen(true);
   };
 
   const handleToggleTrigger = async (riskId: string, isCurrentlyTriggered: boolean) => {
@@ -467,18 +465,8 @@ const MyRisksList = ({ statusFilter, refreshKey, targetRiskId, initialOwnedFilte
         onUpdated={refreshRisks}
       />
 
-      {/* EditRiskModal — used by org users for all statuses */}
-      {editModalOpen && selectedRiskForEdit && (
-        <EditRiskModal
-          isOpen={editModalOpen}
-          onClose={() => { setEditModalOpen(false); setSelectedRiskForEdit(null); }}
-          onSubmit={() => { setEditModalOpen(false); setSelectedRiskForEdit(null); refreshRisks(); }}
-          riskId={selectedRiskForEdit._id}
-          onUpdated={refreshRisks}
-        />
-      )}
-
-      {/* NewRiskModal — used by facilitators for Draft/Rejected */}
+      {/* NewRiskModal — handles editing for both Org Users (Draft/Rejected
+          only, per canEdit) and Facilitators */}
       <NewRiskModal
         isOpen={newRiskEditOpen}
         onClose={() => { setNewRiskEditOpen(false); setSelectedRiskForEdit(null); }}
