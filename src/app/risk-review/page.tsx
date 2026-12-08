@@ -179,16 +179,22 @@ function RiskReviewContent() {
         }
       }
 
-      // Filter by organization (skip for Admins and Super users)
+      // Filter by organization (skip for Admins and Super users) -- matches
+      // either an org with a mitigation role/measure assigned (orgRoles) or
+      // the risk's actual submitting organization, so a risk an org
+      // submitted itself still shows up even before any role is assigned
+      // to it (e.g. a Pending risk a Facilitator hasn't reviewed yet).
       if (!isAdminOrSuper && organization && organization !== '') {
-        // Check if risk has the selected organization in orgRoles
-        const hasOrganization = risk.orgRoles?.some(orgRole => {
-          // Add defensive checks for orgRole structure
+        const hasOrgRole = risk.orgRoles?.some(orgRole => {
           if (!orgRole || typeof orgRole !== 'object') return false;
           if (!orgRole.organization || typeof orgRole.organization !== 'object') return false;
           return orgRole.organization._id === organization;
         });
-        if (!hasOrganization) {
+        const isSubmittingOrg = Array.isArray(risk.organization) && risk.organization.some(org => {
+          if (!org || typeof org !== 'object') return false;
+          return (org as { _id?: string })._id === organization;
+        });
+        if (!hasOrgRole && !isSubmittingOrg) {
           return false;
         }
       }
