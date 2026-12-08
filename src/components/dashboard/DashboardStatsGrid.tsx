@@ -1,5 +1,5 @@
 import React from 'react';
-import { Shield, Users, Calendar, CheckSquare, AlertTriangle, Clock, BarChart3, Activity, Target, Eye, RefreshCw, Plus, Settings, MoreHorizontal } from 'lucide-react';
+import { Shield, Users, Calendar, CheckSquare, AlertTriangle, Clock, BarChart3, Activity, Target, Eye, RefreshCw, Plus, Settings, MoreHorizontal, Lock } from 'lucide-react';
 import MitigationProgressCard from '@/components/dashboard/MitigationProgressCard';
 import { useRouter } from 'next/navigation';
 import { dashboardService, DashboardStats, FacilitatorDashboardStats, Risk, ActionItem, adminDashboardService, AdminDashboardStats } from '@/lib/api';
@@ -1715,11 +1715,11 @@ const OrganizationDashboardContent = ({ stats }: { stats: DashboardStats }) => {
           <span className="font-medium text-gray-900">Create Risk</span>
         </button>
         <button
-          onClick={() => router.push('/resources')}
+          onClick={() => router.push('/shared-risks/closed')}
           className="flex items-center gap-3 p-4 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors cursor-pointer"
         >
-          <BarChart3 className="w-5 h-5 text-blue-600" />
-          <span className="font-medium text-gray-900">View Resources</span>
+          <Lock className="w-5 h-5 text-blue-600" />
+          <span className="font-medium text-gray-900">View Closed Risks</span>
         </button>
         <button
           onClick={() => router.push('/meetings')}
