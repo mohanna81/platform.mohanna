@@ -528,6 +528,13 @@ function ActionItemsContent() {
         showToast.error('Please select at least one user to assign the action item to');
         return;
       }
+      // Belt-and-braces alongside the date picker's own min -- a new
+      // action item's implementation date can't be in the past (editing an
+      // existing, possibly already-overdue one has no such restriction).
+      if (form.date && form.date < new Date().toISOString().slice(0, 10)) {
+        showToast.error('Implementation date cannot be in the past');
+        return;
+      }
 
       const payload: CreateActionItemRequest = {
         title: form.title,

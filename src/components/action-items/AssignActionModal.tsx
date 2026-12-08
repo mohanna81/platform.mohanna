@@ -322,6 +322,10 @@ const AssignActionModal: React.FC<AssignActionModalProps> = ({
             value={form.date}
             onChange={(v) => handleChange('date', v)}
             placeholder="dd/mm/yyyy"
+            // A new action item's implementation date can't be in the past --
+            // editing an existing one (EditActionModal) has no such floor,
+            // since an already-overdue item still needs to stay editable.
+            min={new Date().toISOString().slice(0, 10)}
             fullWidth
           />
         </div>
