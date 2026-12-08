@@ -1,6 +1,7 @@
 import React from 'react';
 import { authStorage, roleHelpers } from '@/lib/utils/authStorage';
 import ConsortiumSelector from './ConsortiumSelector';
+import UserScopeBadges from './UserScopeBadges';
 
 const DashboardHeader = () => {
 
@@ -38,11 +39,12 @@ const DashboardHeader = () => {
         </div>
       </div>
       <p className="text-gray-600 text-lg mt-2">
-        Welcome to the Risk Sharing Platform for humanitarian consortia. 
-        {hasAdminPrivileges ? ' You have administrative privileges.' : 
+        Welcome to the Risk Sharing Platform for humanitarian consortia.
+        {hasAdminPrivileges ? ' You have administrative privileges.' :
          isFacilitator ? ' You are a facilitator for consortium risk management.' :
          ' View your organization\'s data and manage risks.'}
       </p>
+      <UserScopeBadges />
     </div>
   );
 };

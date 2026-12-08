@@ -1,0 +1,97 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { useAuth } from '@/lib/auth/AuthContext';
+import { organizationsService } from '@/lib/api/services/organizations';
+import { fetchConsortiaByRole } from '@/lib/api/services/consortia';
+
+/**
+ * Shows which organization and consortium(s) the logged-in user belongs to.
+ * A multi-role user can hold several (role, consortia[]) combinations at
+ * once -- rather than only showing whichever is currently active, this
+ * lists every one of them, with the active one visually distinguished, so
+ * it's clear at a glance what the "Switch Role" control actually switches
+ * between.
+ */
+export default function UserScopeBadges() {
+  const { user } = useAuth();
+  const [orgName, setOrgName] = useState<string | null>(null);
+  const [consortiumNames, setConsortiumNames] = useState<{ id: string; name: string }[]>([]);
+
+  useEffect(() => {
+    if (!user) {
+      setOrgName(null);
+      return;
+    }
+    if (user.organizationId) {
+      organizationsService.getOrganizationById(user.organizationId)
+        .then(res => {
+          const org = res.data?.data;
+          setOrgName(org?.name || null);
+        })
+        .catch(() => setOrgName(null));
+    } else {
+      setOrgName(null);
+    }
+  }, [user?.organizationId]);
+
+  useEffect(() => {
+    if (!user) {
+      setConsortiumNames([]);
+      return;
+    }
+    fetchConsortiaByRole(user)
+      .then(list => setConsortiumNames(list.map(c => ({ id: c.id || c._id, name: c.name }))))
+      .catch(() => setConsortiumNames([]));
+  }, [user?.id, user?.role]);
+
+  if (!user) return null;
+
+  const roleAssignments = user.roleAssignments || [];
+  const hasMultipleRoles = roleAssignments.length > 1;
+
+  if (!orgName && consortiumNames.length === 0 && !hasMultipleRoles) return null;
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 mt-3">
+      {orgName && (
+        <span className="inline-flex items-center gap-1.5 text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-100 px-3 py-1 rounded-full">
+          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4" />
+          </svg>
+          {orgName}
+        </span>
+      )}
+
+      {hasMultipleRoles ? (
+        roleAssignments.map(a => (
+          <span
+            key={a.id}
+            title={a.isActive ? 'Currently active role' : 'Switch to this role to act as it'}
+            className={`inline-flex items-center gap-1.5 text-xs font-medium border px-3 py-1 rounded-full ${
+              a.isActive
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : 'bg-gray-50 text-gray-500 border-gray-200'
+            }`}
+          >
+            {a.isActive && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block flex-shrink-0" />}
+            <span className="font-semibold">{a.role}</span>
+            {a.consortia.length > 0 && <span>· {a.consortia.map(c => c.name).join(', ')}</span>}
+          </span>
+        ))
+      ) : (
+        consortiumNames.map(c => (
+          <span
+            key={c.id}
+            className="inline-flex items-center gap-1.5 text-xs font-medium bg-teal-50 text-teal-700 border border-teal-100 px-3 py-1 rounded-full"
+          >
+            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+            </svg>
+            {c.name}
+          </span>
+        ))
+      )}
+    </div>
+  );
+}
