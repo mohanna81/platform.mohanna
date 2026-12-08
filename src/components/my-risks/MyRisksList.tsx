@@ -46,14 +46,13 @@ const RiskCard: React.FC<{
   const [auditOpen, setAuditOpen] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
   const styles = statusStyle[risk.status] || statusStyle.Draft;
-  // Organization Users can edit a risk while it's still a Draft, and can
-  // revise+resubmit it once Rejected -- once it's Pending/Approved/Closed
-  // it's out of their hands. Facilitators are a separate, unrestricted
-  // permission path.
-  const canEdit = onEdit && (
-    (userRole === 'Organization User' && (risk.status === 'Draft' || risk.status === 'Rejected')) ||
-    userRole === 'Facilitator'
-  );
+  // My Risks treats a Facilitator exactly like an Organization User here --
+  // they can revise their own Draft or Rejected submission, but once it's
+  // Pending/Approved/Closed it's out of their hands from this page. To edit
+  // an Approved risk (add org roles, assign an owner, etc.) a Facilitator
+  // goes back to Risk Review, which has its own full, unrestricted edit
+  // modal -- this page never offers that shortcut.
+  const canEdit = onEdit && (risk.status === 'Draft' || risk.status === 'Rejected');
   const isTriggered = risk.triggerStatus === 'Triggered';
   // Owning-org Organization Users can trigger/un-trigger an Approved risk
   // even though they can no longer edit its content once it leaves Draft.
