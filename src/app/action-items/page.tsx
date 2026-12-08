@@ -342,8 +342,17 @@ function ActionItemsContent() {
       const usersRes = await userService.getUsers();
       if (usersRes.success && Array.isArray(usersRes.data)) {
         const filteredUsers = usersRes.data.filter((user: User) => {
-          const inConsortium = user.consortia && Array.isArray(user.consortia) && user.consortia.includes(consortiumId);
-          if (!inConsortium) return false;
+          // user.consortia only ever reflects whichever role is currently
+          // ACTIVE for that user -- a multi-role user (e.g. also an
+          // Organization User right now) who holds a Facilitator role
+          // assignment for this consortium would otherwise be invisible
+          // here just because that role isn't the one switched on at the
+          // moment. Also check their (possibly inactive) role assignments.
+          const inActiveConsortium = Array.isArray(user.consortia) && user.consortia.includes(consortiumId);
+          const inAssignedConsortium = (user.roleAssignments || []).some(a =>
+            (a.consortia || []).some(c => c.id === consortiumId)
+          );
+          if (!inActiveConsortium && !inAssignedConsortium) return false;
           if (organizationIds.length > 0 && user.role === 'Organization User') {
             return Array.isArray(user.organizations) && organizationIds.some(id => user.organizations.includes(id));
           }
