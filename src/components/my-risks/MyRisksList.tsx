@@ -278,19 +278,11 @@ const MyRisksList = ({ statusFilter, refreshKey, targetRiskId, initialOwnedFilte
     else if (statusFilter === 'Rejected') filtered = filtered.filter(r => r.status === 'Rejected');
     else if (statusFilter === 'Shared') filtered = filtered.filter(r => r.status === 'Approved');
 
-    // Governance: a Pending risk is still awaiting a Facilitator's decision,
-    // so only the teammate who created it should ever see it, even other
-    // users in the same organization. Applies to every tab (All Risks
-    // included), since All Risks otherwise surfaces every status.
-    //
-    // Draft and Rejected are deliberately NOT creator-only: a colleague in
-    // the same org with access to the same consortium can see a teammate's
-    // in-progress Draft, or help revise a Rejected risk (isMyOrgRisk below
-    // already requires that org+consortium match).
-    const PRIVATE_STATUSES = ['Pending'];
-    if (isOrgUser) {
-      filtered = filtered.filter(r => !PRIVATE_STATUSES.includes(r.status) || getOrgId(r.createdBy as unknown as { _id?: string; id?: string }) === user?.id);
-    }
+    // Visibility is org/consortium-wide at every status -- Draft, Pending
+    // and Rejected included. Any colleague in the same organization with
+    // access to the risk's consortium can see and pick up a teammate's
+    // risk (isMyOrgRisk below already requires that org+consortium match),
+    // not just whoever happened to create it.
 
     // All Risks deliberately includes every risk this org has ANY role on
     // (via orgRoles/ownerOrganizations) -- a cross-org mitigation
@@ -309,7 +301,7 @@ const MyRisksList = ({ statusFilter, refreshKey, targetRiskId, initialOwnedFilte
     if (showOwnershipFilter && ownershipFilter === 'owned') filtered = filtered.filter(isOwnedByUser);
 
     return filtered;
-  }, [statusFilter, ownershipFilter, isOwnedByUser, isOrgUser, isMyOrgRisk, user?.id]);
+  }, [statusFilter, ownershipFilter, isOwnedByUser, isOrgUser, isMyOrgRisk]);
 
   const refreshRisks = useCallback(async () => {
     setLoadingState({
