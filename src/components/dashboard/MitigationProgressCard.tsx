@@ -6,6 +6,10 @@ import { TrackingStats } from '@/lib/api/services/mitigationTracking';
 interface MitigationProgressCardProps {
   stats: TrackingStats | null;
   loading?: boolean;
+  // Admin/Facilitator views are genuinely consortium-wide, but an
+  // Organization User's own dashboard scopes stats down to just their org
+  // -- "across all organisations" would be misleading there.
+  subtitle?: string;
 }
 
 const StatPill = ({
@@ -35,7 +39,7 @@ const SkeletonBar = () => (
   </div>
 );
 
-export default function MitigationProgressCard({ stats, loading }: MitigationProgressCardProps) {
+export default function MitigationProgressCard({ stats, loading, subtitle = 'Real-time tracking across all organisations' }: MitigationProgressCardProps) {
   if (loading) {
     return (
       <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
@@ -52,7 +56,7 @@ export default function MitigationProgressCard({ stats, loading }: MitigationPro
       <div className="flex items-start justify-between mb-5">
         <div>
           <h3 className="text-base font-semibold text-gray-900">Mitigation Implementation Progress</h3>
-          <p className="text-xs text-gray-500 mt-0.5">Real-time tracking across all organisations</p>
+          <p className="text-xs text-gray-500 mt-0.5">{subtitle}</p>
         </div>
         <span className="inline-flex items-center gap-1.5 bg-[#2a9d8f]/10 text-[#1a6b61] text-xs font-semibold px-2.5 py-1 rounded-full">
           <span className="w-1.5 h-1.5 rounded-full bg-[#2a9d8f] inline-block" />

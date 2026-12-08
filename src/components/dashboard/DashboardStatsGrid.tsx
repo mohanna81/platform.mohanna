@@ -1044,9 +1044,13 @@ const DashboardStatsGrid = () => {
               <Shield className="w-6 h-6 text-indigo-500" />
             </div>
             <div className="text-3xl font-bold mb-1 text-indigo-600">
-              {hasAdminPrivileges 
+              {hasAdminPrivileges
                 ? (stats as any).systemOverview?.totalRisks || 0
-                : (stats as DashboardStatsWithAdditional).additionalData?.totalRisks || (stats as any).myRisks?.count + (stats as any).sharedRisks?.count || 0
+                // additionalData.totalRisks is this org's own risk count and
+                // can legitimately be 0 -- `||` treated that as "missing"
+                // and fell back to adding the whole consortium's Shared
+                // Risks count on top, showing e.g. 4 for a user with none.
+                : (stats as DashboardStatsWithAdditional).additionalData?.totalRisks ?? (stats as any).myRisks?.count ?? 0
               }
             </div>
             <div className="text-gray-600 text-sm mb-4">Your organization's registered risks</div>
@@ -1685,7 +1689,10 @@ const OrganizationDashboardContent = ({ stats }: { stats: DashboardStats }) => {
       }
       try {
         const { mitigationTrackingService } = await import('@/lib/api/services/mitigationTracking');
-        const res = await mitigationTrackingService.getStatsByConsortia(orgUser.consortia as string[]);
+        // Scoped to this org specifically -- omitting organizationId here
+        // pulled stats for every organization in the consortium, showing
+        // e.g. "4 Not Started" for a user whose own org has none.
+        const res = await mitigationTrackingService.getStatsByConsortia(orgUser.consortia as string[], orgUser.organizationId);
         if (res.data?.success) setOrgMitigationStats(res.data.data);
       } catch {
         // Non-critical
@@ -1694,7 +1701,7 @@ const OrganizationDashboardContent = ({ stats }: { stats: DashboardStats }) => {
       }
     };
     fetchOrgMitigationStats();
-  }, [orgUser?.consortia]);
+  }, [orgUser?.consortia, orgUser?.organizationId]);
 
   return (
     <div className="space-y-6">
@@ -1731,7 +1738,7 @@ const OrganizationDashboardContent = ({ stats }: { stats: DashboardStats }) => {
       </div>
 
       {/* Mitigation Implementation Progress */}
-      <MitigationProgressCard stats={orgMitigationStats} loading={orgMitigationLoading} />
+      <MitigationProgressCard stats={orgMitigationStats} loading={orgMitigationLoading} subtitle="Real-time tracking for your organization" />
 
       {/* Basic Overview */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
