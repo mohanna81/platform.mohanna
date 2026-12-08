@@ -9,6 +9,7 @@ import { userService } from "@/lib/api/services/auth";
 import { showToast } from "@/lib/utils/toast";
 import { useAuth } from "@/lib/auth/AuthContext";
 import type { User } from "@/lib/api/services/auth";
+import { userBelongsToConsortium, userBelongsToAnyConsortium } from "@/lib/utils/multiRole";
 import { getUserTimezone, getTimezoneDisplayName } from "@/lib/utils/timezone";
 import TimePicker from "@/components/common/TimePicker";
 import { Consortium } from '@/lib/api/services/consortia';
@@ -188,7 +189,7 @@ const NewMeetingModal: React.FC<NewMeetingModalProps> = ({ open, onClose, onSubm
     let filteredUsers: User[];
     if (form.consortium) {
       filteredUsers = allUsers.filter(user => {
-        if (!user.consortia.includes(form.consortium)) return false;
+        if (!userBelongsToConsortium(user, form.consortium)) return false;
         // Facilitators (and other non-org-scoped roles) always show once
         // in the consortium; only Organization User accounts are narrowed
         // down to the selected organization(s).
@@ -200,9 +201,7 @@ const NewMeetingModal: React.FC<NewMeetingModalProps> = ({ open, onClose, onSubm
     } else {
       // When no consortium is selected, show users from all available consortia in dropdown
       const availableConsortiumIds = consortia.map(c => c.id);
-      filteredUsers = allUsers.filter(user =>
-        user.consortia.some(consortiumId => availableConsortiumIds.includes(consortiumId))
-      );
+      filteredUsers = allUsers.filter(user => userBelongsToAnyConsortium(user, availableConsortiumIds));
     }
     setUsers(filteredUsers);
 
