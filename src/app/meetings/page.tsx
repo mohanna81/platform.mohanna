@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect, useCallback, Suspense } from "react";
+import React, { useState, useEffect, useCallback, useMemo, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import MeetingsTabs from "@/components/meetings/MeetingsTabs";
 import MeetingCard from "@/components/meetings/MeetingCard";
@@ -44,6 +44,26 @@ function MeetingsContent() {
   // Deep-link target from a notification (e.g. "Meeting Minutes Available")
   const [targetMeetingId, setTargetMeetingId] = useState<string | null>(null);
   const [autoOpenMinutes, setAutoOpenMinutes] = useState(false);
+
+  // getAttendeeMeetings(user.id) returns every meeting this person was
+  // ever invited to, with no way to tell which role an invite belongs to --
+  // a multi-role user otherwise sees meetings from both roles mixed/
+  // overlapping together regardless of which role is currently active.
+  // user.consortia always reflects whichever role is active right now, so
+  // this narrows the list down to meetings whose consortium is among the
+  // active role's (same fix already applied to the Calendar page). Accounts
+  // with no consortia (e.g. Admin) are left unfiltered.
+  const scopedMeetings = useMemo(() => {
+    const myConsortiumIds = new Set((user?.consortia || []).map(String));
+    if (myConsortiumIds.size === 0) return meetings;
+    return meetings.filter((m) => {
+      const consortiumIds = (Array.isArray(m.consortium) ? m.consortium : [m.consortium])
+        .map((c) => (c && typeof c === 'object' ? (c as { _id?: string; id?: string })._id || (c as { id?: string }).id : c))
+        .filter(Boolean)
+        .map(String);
+      return consortiumIds.some((id) => myConsortiumIds.has(id));
+    });
+  }, [meetings, user?.consortia]);
 
   // Reactive to the URL's search params (unlike reading
   // window.location.search in a mount-only effect), so a notification
@@ -402,7 +422,7 @@ function MeetingsContent() {
   // Delete meeting handler
   const handleDeleteMeeting = async (id: string) => {
     // Find the meeting to check permissions
-    const meeting = meetings.find(m => m._id === id);
+    const meeting = scopedMeetings.find(m => m._id === id);
     if (!meeting) {
       showToast.error('Meeting not found');
       return;
@@ -454,13 +474,13 @@ function MeetingsContent() {
           <>
             {activeTab === "Upcoming" && (
               <div>
-                {meetings.filter(meeting => meeting.status === 'Scheduled').length === 0 ? (
+                {scopedMeetings.filter(meeting => meeting.status === 'Scheduled').length === 0 ? (
                   <div className="text-center py-8 text-gray-600">
                     No upcoming meetings found.
                   </div>
                   //
                 ) : (
-                  meetings
+                  scopedMeetings
                     .filter(meeting => meeting.status === 'Scheduled')
                     .map(meeting => {
                       // Debug: Log date and endTime values
@@ -501,7 +521,7 @@ function MeetingsContent() {
             {activeTab === "Past Meetings" && (
               <div>
                 {(() => {
-                  const pastMeetings = meetings.filter(meeting => meeting.status === 'Completed' || meeting.status === 'Cancelled');
+                  const pastMeetings = scopedMeetings.filter(meeting => meeting.status === 'Completed' || meeting.status === 'Cancelled');
                   
                   return pastMeetings.length === 0 ? (
                     <div className="text-center py-8 text-gray-600">
@@ -522,7 +542,7 @@ function MeetingsContent() {
                 })()}
               </div>
             )}
-            {activeTab === "Calendar View" && <CalendarViewCard meetings={meetings} />}
+            {activeTab === "Calendar View" && <CalendarViewCard meetings={scopedMeetings} />}
           </>
         )}
         <NewMeetingModal
