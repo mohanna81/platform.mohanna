@@ -102,11 +102,30 @@ export default function CalendarPage() {
   /* ── scope action items to the consortium(s)/organization the logged-in
      user belongs to — a Facilitator only oversees their own consortia, and
      an Organization User only their own org, so the calendar shouldn't
-     surface every action item on the platform. Admins see everything.
-     (Meetings need no extra filtering here: getAttendeeMeetings is already
-     scoped server-side to meetings the user actually attends.) ── */
+     surface every action item on the platform. Admins see everything. ── */
   const isFacilitator = user?.role === 'Facilitator';
   const isOrgUser = user?.role === 'Organization User';
+
+  /* ── scope meetings to the currently ACTIVE role's consortia.
+     getAttendeeMeetings(user.id) is scoped to meetings this person
+     attends, but a multi-role user's calendar is still fed every meeting
+     they were ever invited to across BOTH roles, with no way to tell which
+     role an invite belongs to -- showing them mixed/overlapping regardless
+     of which role is currently active. user.consortia always reflects
+     whichever role is active right now (see switchActiveRole), so filtering
+     to meetings whose consortium is among those narrows it down to just
+     the active role's meetings. Accounts with no consortia (e.g. Admin) are
+     left unfiltered, same safety net as scopedActionItems below. ── */
+  const scopedMeetings = useMemo(() => {
+    const myConsortiumIds = new Set((user?.consortia || []).map(String));
+    if (myConsortiumIds.size === 0) return meetings;
+    return meetings.filter(m => {
+      const consortiumIds = (Array.isArray(m.consortium) ? m.consortium : [m.consortium])
+        .map(getId)
+        .filter(Boolean);
+      return consortiumIds.some(id => myConsortiumIds.has(id));
+    });
+  }, [meetings, user?.consortia]);
 
   const scopedActionItems = useMemo(() => {
     if (isFacilitator) {
@@ -150,7 +169,7 @@ export default function CalendarPage() {
       const events: CalendarEvent[] = [];
 
       if (filter !== "actions") {
-        meetings.forEach((m) => {
+        scopedMeetings.forEach((m) => {
           if (sameDay(new Date(m.date), day)) {
             events.push({ kind: "meeting", date: new Date(m.date), data: m });
           }
@@ -173,7 +192,7 @@ export default function CalendarPage() {
       });
     }
     return days;
-  }, [currentMonth, currentYear, meetings, scopedActionItems, filter]);
+  }, [currentMonth, currentYear, scopedMeetings, scopedActionItems, filter]);
 
   /* ── upcoming events (side panel) ── */
   const upcomingEvents = useMemo<CalendarEvent[]>(() => {
@@ -181,7 +200,7 @@ export default function CalendarPage() {
     const results: CalendarEvent[] = [];
 
     if (filter !== "actions") {
-      meetings
+      scopedMeetings
         .filter((m) => new Date(m.date) >= now && m.status === "Scheduled")
         .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
         .slice(0, 5)
@@ -197,7 +216,7 @@ export default function CalendarPage() {
     }
 
     return results.sort((a, b) => a.date.getTime() - b.date.getTime()).slice(0, 8);
-  }, [meetings, scopedActionItems, filter]);
+  }, [scopedMeetings, scopedActionItems, filter]);
 
   const formatEventDate = (d: Date) =>
     d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
