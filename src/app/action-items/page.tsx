@@ -261,6 +261,18 @@ function ActionItemsContent() {
         }
       }
 
+      // Check if user is one of the additional assignees -- the "Complete
+      // Meeting" flow's multi-assignee picker puts every assignee past the
+      // first here (assignTo only ever holds the primary one), so without
+      // this a second/third assignee's item never showed up in their own
+      // list at all even though they were genuinely assigned to it.
+      if (item.additionalAssignees && Array.isArray(item.additionalAssignees)) {
+        const additionalIds = item.additionalAssignees.map((assignee: string | { _id: string; name: string } | null) => getId(assignee)).filter(Boolean);
+        if (additionalIds.includes(userId)) {
+          return true;
+        }
+      }
+
       // Deliberately NOT matching on item.organization[] alone — that array
       // can carry broader/incidental org tagging (e.g. from meeting-created
       // action items) that doesn't mean this item was actually assigned to
