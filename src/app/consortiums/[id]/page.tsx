@@ -187,7 +187,9 @@ export default function ConsortiumDetailPage() {
           <div className="flex items-center justify-between mb-2">
             <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
               {consortium.name}
-              <span className="bg-yellow-100 text-yellow-800 text-xs px-2 py-0.5 rounded-full font-medium ml-2 align-middle">{consortium.status || 'Active'}</span>
+              <span className={`text-xs px-2 py-0.5 rounded-full font-medium ml-2 align-middle ${
+                consortium.status === 'Closed' ? 'bg-gray-200 text-gray-600' : 'bg-yellow-100 text-yellow-800'
+              }`}>{consortium.status || 'Active'}</span>
             </h1>
             {canEditConsortium && (
               <div className="flex gap-2">
