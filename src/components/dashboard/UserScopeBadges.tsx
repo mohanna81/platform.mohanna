@@ -23,8 +23,8 @@ interface ConsortiumInfo {
  * between.
  *
  * Any consortium in its 30-day post-close grace period (or past it) also
- * gets a small closure notice below the normal pills, with a countdown and,
- * once expired, a Request Reopen action -- only an Admin can reopen it then.
+ * gets a small closure notice alongside the normal pills, with a countdown
+ * and, once expired, a Request Reopen action -- only an Admin can reopen it then.
  */
 export default function UserScopeBadges() {
   const { user } = useAuth();
@@ -129,49 +129,45 @@ export default function UserScopeBadges() {
             </span>
           ))
         )}
-      </div>
 
-      {closedConsortia.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 mt-2">
-          {closedConsortia.map(c => {
-            const lifecycle = getConsortiumLifecycle(c);
-            const alreadyRequested = requestedReopen.has(c.id);
+        {closedConsortia.map(c => {
+          const lifecycle = getConsortiumLifecycle(c);
+          const alreadyRequested = requestedReopen.has(c.id);
 
-            if (!lifecycle.isExpired) {
-              return (
-                <span
-                  key={c.id}
-                  title={`This consortium closed and will become read-only in ${lifecycle.daysRemaining} day(s).`}
-                  className="inline-flex items-center gap-1 text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full"
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 inline-block flex-shrink-0" />
-                  {c.name} · Closes in {lifecycle.daysRemaining}d
-                </span>
-              );
-            }
-
+          if (!lifecycle.isExpired) {
             return (
               <span
                 key={c.id}
-                className="inline-flex items-center gap-1 text-[11px] font-medium bg-gray-100 text-gray-500 border border-gray-200 px-2 py-0.5 rounded-full"
+                title={`This consortium closed and will become read-only in ${lifecycle.daysRemaining} day(s).`}
+                className="inline-flex items-center gap-1 text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full"
               >
-                {c.name} · Closed
-                {alreadyRequested ? (
-                  <span className="text-gray-400">· Requested</span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => handleRequestReopen(c.id, c.name)}
-                    className="underline decoration-dotted hover:text-gray-900"
-                  >
-                    Request reopen
-                  </button>
-                )}
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 inline-block flex-shrink-0" />
+                {c.name} · Closes in {lifecycle.daysRemaining}d
               </span>
             );
-          })}
-        </div>
-      )}
+          }
+
+          return (
+            <span
+              key={c.id}
+              className="inline-flex items-center gap-1 text-[11px] font-medium bg-gray-100 text-gray-500 border border-gray-200 px-2 py-0.5 rounded-full"
+            >
+              {c.name} · Closed
+              {alreadyRequested ? (
+                <span className="text-gray-400">· Requested</span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => handleRequestReopen(c.id, c.name)}
+                  className="underline decoration-dotted hover:text-gray-900"
+                >
+                  Request reopen
+                </button>
+              )}
+            </span>
+          );
+        })}
+      </div>
     </>
   );
 }
