@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import Button from '../common/Button';
+import MeasureLines from '../common/MeasureLines';
 import { risksService } from '@/lib/api/services/risks';
 import NewRiskModal from './NewRiskModal';
 import { useAuth } from '@/lib/auth/AuthContext';
@@ -144,7 +145,7 @@ const RiskDetailsDrawer = ({ open, onClose, risk, onUpdated }: {
 
           {/* Mitigation measures */}
           <Section title="Mitigation Measures">
-            <BodyText value={risk?.mitigationMeasures} />
+            <MeasureLines value={risk?.mitigationMeasures} />
           </Section>
 
           {/* Preventive measures */}
@@ -152,7 +153,7 @@ const RiskDetailsDrawer = ({ open, onClose, risk, onUpdated }: {
             <>
               <div className="h-px bg-gray-100" />
               <Section title="Preventive Measures">
-                <BodyText value={risk.preventiveMeasures} />
+                <MeasureLines value={risk.preventiveMeasures} />
               </Section>
             </>
           )}
@@ -162,7 +163,7 @@ const RiskDetailsDrawer = ({ open, onClose, risk, onUpdated }: {
             <>
               <div className="h-px bg-gray-100" />
               <Section title="Reactive Measures">
-                <BodyText value={risk.reactiveMeasures} />
+                <MeasureLines value={risk.reactiveMeasures} />
               </Section>
             </>
           )}

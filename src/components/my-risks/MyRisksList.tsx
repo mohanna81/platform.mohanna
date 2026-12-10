@@ -6,6 +6,7 @@ import { showToast } from '@/lib/utils/toast';
 import RotatingMessageLoader from '@/components/common/RotatingMessageLoader';
 import RiskAuditModal from '@/components/common/RiskAuditModal';
 import Dropdown from '@/components/common/Dropdown';
+import MeasureLines from '@/components/common/MeasureLines';
 import { useAuth } from '@/lib/auth/AuthContext';
 
 const getOrgId = (org?: { _id?: string; id?: string } | null) => org?._id || org?.id;
@@ -133,7 +134,10 @@ const RiskCard: React.FC<{
           <DetailRow label="Risk Statement" value={risk.statement} />
           <DetailRow label="Trigger Indicator" value={risk.triggerIndicator} />
           {(risk as unknown as { mitigationMeasures?: string }).mitigationMeasures && (
-            <DetailRow label="Mitigation Measures" value={(risk as unknown as { mitigationMeasures?: string }).mitigationMeasures} />
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-1">Mitigation Measures</p>
+              <MeasureLines value={(risk as unknown as { mitigationMeasures?: string }).mitigationMeasures} />
+            </div>
           )}
 
           {/* Triggered alert -- same wording/style as the Facilitator's Risk

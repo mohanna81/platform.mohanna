@@ -4,6 +4,7 @@ import Card from '@/components/common/Card';
 import Button from '@/components/common/Button';
 import MitigationTracker from '@/components/risk-review/MitigationTracker';
 import RiskAuditModal from '@/components/common/RiskAuditModal';
+import MeasureLines from '@/components/common/MeasureLines';
 import { useAuth } from '@/lib/auth/AuthContext';
 
 // Extended Risk type to include additional fields
@@ -406,7 +407,7 @@ export default function RiskCard({
                     </svg>
                     Mitigation Measures
                   </h4>
-                  <p className="text-green-800 text-sm leading-relaxed whitespace-pre-wrap">{risk.mitigationMeasures}</p>
+                  <MeasureLines value={risk.mitigationMeasures} className="text-green-800 text-sm" />
                 </div>
               </div>
             )}
@@ -421,7 +422,7 @@ export default function RiskCard({
                     </svg>
                     Preventive Measures
                   </h4>
-                  <p className="text-blue-800 text-sm leading-relaxed whitespace-pre-wrap">{risk.preventiveMeasures}</p>
+                  <MeasureLines value={risk.preventiveMeasures} className="text-blue-800 text-sm" />
                 </div>
               </div>
             )}
@@ -436,7 +437,7 @@ export default function RiskCard({
                     </svg>
                     Reactive Measures
                   </h4>
-                  <p className="text-purple-800 text-sm leading-relaxed whitespace-pre-wrap">{risk.reactiveMeasures}</p>
+                  <MeasureLines value={risk.reactiveMeasures} className="text-purple-800 text-sm" />
                 </div>
               </div>
             )}
