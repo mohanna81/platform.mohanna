@@ -8,7 +8,7 @@ import RotatingMessageLoader from '@/components/common/RotatingMessageLoader';
 import Modal from '@/components/common/Modal';
 import Button from '@/components/common/Button';
 import InputField from '@/components/common/InputField';
-import { risksService, Risk, Consortium, Organization } from '@/lib/api/services/risks';
+import { risksService, Risk, Consortium } from '@/lib/api/services/risks';
 import { showToast } from '@/lib/utils/toast';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { exportRisksToExcel, exportSingleRiskToExcel } from '@/lib/utils/exportExcel';
@@ -428,8 +428,8 @@ function ClosedRisksContent() {
               </div>
             )}
 
-            {/* Consortium / Submitting Organization / Owner Organization */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {/* Consortium / Owner Organization */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="bg-gray-50 border border-gray-100 rounded-xl p-4">
                 <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">Consortium</p>
                 {Array.isArray(selectedRisk.consortium) && selectedRisk.consortium.length > 0 ? (
@@ -441,19 +441,6 @@ function ClosedRisksContent() {
                     ))}
                   </div>
                 ) : <p className="text-sm text-gray-400 italic">No consortium assigned</p>}
-              </div>
-
-              <div className="bg-gray-50 border border-gray-100 rounded-xl p-4">
-                <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">Submitting Organization</p>
-                {Array.isArray(selectedRisk.organization) && selectedRisk.organization.length > 0 ? (
-                  <div className="flex flex-wrap gap-1.5">
-                    {selectedRisk.organization.map((o: Organization, i: number) => (
-                      <span key={i} className="px-2.5 py-1 bg-white border border-gray-200 rounded-lg text-sm text-gray-700 font-medium">
-                        {o.name || '—'}
-                      </span>
-                    ))}
-                  </div>
-                ) : <p className="text-sm text-gray-400 italic">—</p>}
               </div>
 
               <div className="bg-gray-50 border border-gray-100 rounded-xl p-4">

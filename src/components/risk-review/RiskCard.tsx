@@ -354,7 +354,7 @@ export default function RiskCard({
         {/* Footer Section */}
         <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6">
           {/* Organization Roles */}
-          <div className="flex-1 min-w-0">
+          <div className="flex-1 min-w-0 space-y-4">
             <div className="bg-white border border-gray-200 rounded-lg p-4">
               <h4 className="font-semibold text-gray-900 mb-3 flex items-center gap-2">
                 <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -366,6 +366,30 @@ export default function RiskCard({
                 {renderOrganizationRoles(risk.orgRoles)}
               </ul>
             </div>
+
+            {/* Submitting Organization -- the risk's actual submitting org
+                (risk.organization), distinct from the Organization Roles
+                above (Facilitator-assigned mitigation roles). Facilitator-
+                only: this is internal review context, not something an
+                Admin/Super_user browsing every consortium needs surfaced
+                here. */}
+            {isFacilitator && Array.isArray(risk.organization) && risk.organization.length > 0 && (
+              <div className="bg-white border border-gray-200 rounded-lg p-4">
+                <h4 className="font-semibold text-gray-900 mb-3 flex items-center gap-2">
+                  <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l7-3 7 3z" />
+                  </svg>
+                  Submitting Organization
+                </h4>
+                <div className="flex flex-wrap gap-1.5">
+                  {(risk.organization as Array<{ _id?: string; name?: string }>).map((o, i) => (
+                    <span key={o._id || i} className="px-2.5 py-1 bg-gray-50 border border-gray-200 rounded-lg text-sm text-gray-700 font-medium">
+                      {o.name || '—'}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Action Buttons */}
