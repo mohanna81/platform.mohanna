@@ -14,7 +14,7 @@ export interface RoleAssignment {
   id: string;
   role: UserRole;
   isActive: boolean;
-  consortia: { id: string; name: string }[];
+  consortia: { id: string; name: string; status?: string; closedAt?: string | null }[];
 }
 
 export interface AuthUser {

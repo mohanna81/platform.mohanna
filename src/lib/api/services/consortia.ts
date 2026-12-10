@@ -27,6 +27,9 @@ export interface Consortium {
   startDate?: string;
   endDate?: string;
   status: 'Active' | 'Inactive' | 'Draft' | 'Closed';
+  // Set when status transitions to Closed, cleared on reopen -- drives the
+  // 30-day grace period after which the consortium goes read-only.
+  closedAt?: string | null;
   organizations: (string | Organization)[]; // Can be string[] or Organization[] depending on API response
   Facilitators?: string[];
   createdBy?: string;
@@ -108,6 +111,11 @@ export const consortiaService = {
   // Update consortium status (Active / Closed)
   async updateConsortiumStatus(id: string, status: 'Active' | 'Closed') {
     return apiClient.patch<CreateConsortiumResponse>(`/consortia/${id}/status`, { status });
+  },
+
+  // Ask an Admin to reopen a consortium that's past its 30-day grace period
+  async requestReopen(id: string) {
+    return apiClient.post<{ message: string; success: boolean }>(`/consortia/${id}/request-reopen`, {});
   },
 
   // Remove organization from consortium

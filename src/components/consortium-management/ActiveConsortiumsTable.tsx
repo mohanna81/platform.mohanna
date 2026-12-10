@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { fetchConsortiaByRole, Consortium } from '@/lib/api/services/consortia';
+import { fetchConsortiaByRole, Consortium, consortiaService } from '@/lib/api/services/consortia';
 import Link from 'next/link';
 import EditConsortiumModal from './EditConsortiumModal';
 import Loader from '../common/Loader';
@@ -7,6 +7,8 @@ import Pagination from '../common/Pagination';
 import PageSizeSelector from '../common/PageSizeSelector';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { normalizeRole } from '@/lib/utils/roleHierarchy';
+import { getConsortiumLifecycle } from '@/lib/utils/consortiumLifecycle';
+import { showToast } from '@/lib/utils/toast';
 
 interface ActiveConsortiaTableProps {
   refreshKey?: number;
@@ -22,6 +24,17 @@ const ActiveConsortiaTable = ({ refreshKey }: ActiveConsortiaTableProps) => {
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
   const [search, setSearch] = useState('');
+  const [requestedReopen, setRequestedReopen] = useState<Set<string>>(new Set());
+
+  const handleRequestReopen = async (consortiumId: string, consortiumName: string) => {
+    try {
+      await consortiaService.requestReopen(consortiumId);
+      setRequestedReopen(prev => new Set(prev).add(consortiumId));
+      showToast.success(`Reopen request sent to Admins for "${consortiumName}".`);
+    } catch {
+      showToast.error('Failed to send reopen request.');
+    }
+  };
 
   const fetchConsortia = useCallback(async () => {
     setLoading(true);
@@ -35,7 +48,10 @@ const ActiveConsortiaTable = ({ refreshKey }: ActiveConsortiaTableProps) => {
       }
       
       const consortiaData = await fetchConsortiaByRole(user);
-      setConsortia(consortiaData.filter((c: Consortium) => c.status !== 'Closed'));
+      // Closed consortia stay visible here (with their own countdown/expired
+      // treatment below) instead of disappearing -- a Facilitator/Org User
+      // needs to see the countdown and, once expired, request a reopen.
+      setConsortia(consortiaData);
     } catch (error) {
       console.error('Error fetching consortia:', error);
       setError('An unexpected error occurred');
@@ -106,19 +122,38 @@ const ActiveConsortiaTable = ({ refreshKey }: ActiveConsortiaTableProps) => {
           ) : filteredConsortia.length === 0 ? (
             <tr><td colSpan={4} className="py-6 text-center text-gray-400">No consortia found.</td></tr>
           ) : (
-            currentConsortia.map((c) => (
+            currentConsortia.map((c) => {
+              const isAdmin = user && (normalizeRole(user.role) === 'Super_user' || normalizeRole(user.role) === 'Admin');
+              const lifecycle = getConsortiumLifecycle(c);
+              const consortiumId = c._id || c.id || '';
+              const alreadyRequested = requestedReopen.has(consortiumId);
+
+              return (
               <tr key={c._id || c.id || c.name} className="border-t last:border-b hover:bg-gray-50">
                 <td className="py-3 px-2 font-semibold text-gray-900">{c.name}</td>
                 <td className="py-3 px-2">
-                  <span className={`text-xs px-3 py-1 rounded-full font-medium ${
-                    c.status === 'Active' 
-                      ? 'bg-green-100 text-green-800' 
-                      : c.status === 'Inactive'
-                      ? 'bg-red-100 text-red-800'
-                      : 'bg-yellow-100 text-yellow-800'
-                  }`}>
-                    {c.status}
-                  </span>
+                  {!lifecycle.isClosed ? (
+                    <span className={`text-xs px-3 py-1 rounded-full font-medium ${
+                      c.status === 'Active'
+                        ? 'bg-green-100 text-green-800'
+                        : c.status === 'Inactive'
+                        ? 'bg-red-100 text-red-800'
+                        : 'bg-yellow-100 text-yellow-800'
+                    }`}>
+                      {c.status}
+                    </span>
+                  ) : lifecycle.isExpired ? (
+                    <span className="text-xs px-3 py-1 rounded-full font-medium bg-gray-200 text-gray-600">
+                      Closed
+                    </span>
+                  ) : (
+                    <span
+                      title={`This consortium closed and will become read-only in ${lifecycle.daysRemaining} day(s).`}
+                      className="text-xs px-3 py-1 rounded-full font-medium bg-amber-100 text-amber-800"
+                    >
+                      Closes in {lifecycle.daysRemaining}d
+                    </span>
+                  )}
                 </td>
                 <td className="py-3 px-2 text-gray-700">{c.createdAt ? new Date(c.createdAt).toLocaleDateString() : '-'}</td>
                 <td className="py-3 px-2 text-right flex items-center gap-4 justify-end">
@@ -128,11 +163,10 @@ const ActiveConsortiaTable = ({ refreshKey }: ActiveConsortiaTableProps) => {
                       View Details
                     </button>
                   </Link>
-                  {user && (normalizeRole(user.role) === 'Super_user' || normalizeRole(user.role) === 'Admin') && (
+                  {isAdmin && (
                     <button
                       className="flex items-center gap-1 text-gray-700 hover:text-black text-sm font-medium cursor-pointer"
-                      onClick={() => { 
-                        const consortiumId = c._id || c.id;
+                      onClick={() => {
                         if (consortiumId) {
                           setEditingConsortiumId(consortiumId);
                           setShowEditModal(true);
@@ -143,9 +177,22 @@ const ActiveConsortiaTable = ({ refreshKey }: ActiveConsortiaTableProps) => {
                       Edit
                     </button>
                   )}
+                  {!isAdmin && lifecycle.isExpired && (
+                    alreadyRequested ? (
+                      <span className="text-xs text-gray-400">Reopen requested</span>
+                    ) : (
+                      <button
+                        className="flex items-center gap-1 text-gray-700 hover:text-black text-sm font-medium cursor-pointer"
+                        onClick={() => handleRequestReopen(consortiumId, c.name)}
+                      >
+                        Request Reopen
+                      </button>
+                    )
+                  )}
                 </td>
               </tr>
-            ))
+              );
+            })
           )}
         </tbody>
       </table>
