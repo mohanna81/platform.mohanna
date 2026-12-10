@@ -8,7 +8,7 @@ import RotatingMessageLoader from '@/components/common/RotatingMessageLoader';
 import Modal from '@/components/common/Modal';
 import Button from '@/components/common/Button';
 import InputField from '@/components/common/InputField';
-import { risksService, Risk, Consortium } from '@/lib/api/services/risks';
+import { risksService, Risk, Consortium, Organization } from '@/lib/api/services/risks';
 import { showToast } from '@/lib/utils/toast';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { exportRisksToExcel, exportSingleRiskToExcel } from '@/lib/utils/exportExcel';
@@ -22,6 +22,8 @@ function ClosedRisksContent() {
   const [itemsPerPage, setItemsPerPage] = useState(10);
   const [viewModalOpen, setViewModalOpen] = useState(false);
   const [selectedRisk, setSelectedRisk] = useState<Risk | null>(null);
+  const [reopenTarget, setReopenTarget] = useState<Risk | null>(null);
+  const [reopening, setReopening] = useState(false);
   const highlightedRowRef = useRef<HTMLElement | null>(null);
 
   // A "Risk Closed" notification deep-links here with ?riskId=... -- resolve
@@ -118,17 +120,48 @@ function ClosedRisksContent() {
     riskId === targetRiskId ? 'ring-2 ring-inset ring-[#2a9d8f]' : '';
 
   const handleReopen = async (risk: Risk) => {
+    setReopening(true);
     try {
       const response = await risksService.updateRisk(risk._id, { status: 'Approved' });
       if (response.success) {
         showToast.success(`"${risk.title}" has been reopened`);
+        setReopenTarget(null);
         fetchClosedRisks();
       } else {
         showToast.error(response.error || 'Failed to reopen risk');
       }
     } catch {
       showToast.error('Failed to reopen risk');
+    } finally {
+      setReopening(false);
     }
+  };
+
+  const renderOrganizationRoles = (orgRoles?: Risk['orgRoles']) => {
+    if (!Array.isArray(orgRoles) || orgRoles.length === 0) return null;
+    const lines: { key: string; orgName: string; text: string }[] = [];
+    orgRoles.forEach((roleObj, idx) => {
+      if (!roleObj?.organization?.name) return;
+      const orgName = roleObj.organization.name;
+      const orgId = roleObj.organization._id || String(idx);
+      const measures = (roleObj.measures || []).map((m) => m?.trim()).filter((m): m is string => !!m);
+      if (measures.length > 0) {
+        measures.forEach((text, mIdx) => lines.push({ key: `${orgId}-${mIdx}`, orgName, text }));
+      } else if (roleObj.role?.trim()) {
+        lines.push({ key: orgId, orgName, text: roleObj.role });
+      }
+    });
+    if (lines.length === 0) return null;
+    return (
+      <ul className="space-y-1.5">
+        {lines.map(({ key, orgName, text }) => (
+          <li key={key} className="text-sm flex items-start gap-2">
+            <div className="w-1.5 h-1.5 bg-blue-500 rounded-full flex-shrink-0 mt-1.5" />
+            <span><span className="font-medium text-gray-900">{orgName}:</span> <span className="text-gray-600">{text}</span></span>
+          </li>
+        ))}
+      </ul>
+    );
   };
 
   const renderConsortiumNames = (consortium: unknown) => {
@@ -252,7 +285,7 @@ function ClosedRisksContent() {
                                 <Button
                                   variant="outline"
                                   size="sm"
-                                  onClick={() => handleReopen(risk)}
+                                  onClick={() => setReopenTarget(risk)}
                                   className="border-[#2a9d8f] text-[#2a9d8f] hover:bg-[#2a9d8f]/10"
                                 >
                                   Reopen
@@ -387,18 +420,54 @@ function ClosedRisksContent() {
               </div>
             </div>
 
-            {/* Consortium */}
-            <div className="w-full bg-gray-50 border border-gray-100 rounded-xl p-4">
-              <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">Consortium</p>
-              {Array.isArray(selectedRisk.consortium) && selectedRisk.consortium.length > 0 ? (
-                <div className="flex flex-wrap gap-1.5">
-                  {selectedRisk.consortium.map((c: Consortium, i: number) => (
-                    <span key={i} className="px-2.5 py-1 bg-white border border-gray-200 rounded-lg text-sm text-gray-700 font-medium">
-                      {c.name || '—'}
-                    </span>
-                  ))}
-                </div>
-              ) : <p className="text-sm text-gray-400 italic">No consortium assigned</p>}
+            {/* Organization Roles — mitigation measures assigned per organization */}
+            {renderOrganizationRoles(selectedRisk.orgRoles) && (
+              <div className="w-full bg-gray-50 border border-gray-100 rounded-xl p-4">
+                <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">Organization Roles</p>
+                {renderOrganizationRoles(selectedRisk.orgRoles)}
+              </div>
+            )}
+
+            {/* Consortium / Submitting Organization / Owner Organization */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="bg-gray-50 border border-gray-100 rounded-xl p-4">
+                <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">Consortium</p>
+                {Array.isArray(selectedRisk.consortium) && selectedRisk.consortium.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedRisk.consortium.map((c: Consortium, i: number) => (
+                      <span key={i} className="px-2.5 py-1 bg-white border border-gray-200 rounded-lg text-sm text-gray-700 font-medium">
+                        {c.name || '—'}
+                      </span>
+                    ))}
+                  </div>
+                ) : <p className="text-sm text-gray-400 italic">No consortium assigned</p>}
+              </div>
+
+              <div className="bg-gray-50 border border-gray-100 rounded-xl p-4">
+                <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">Submitting Organization</p>
+                {Array.isArray(selectedRisk.organization) && selectedRisk.organization.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedRisk.organization.map((o: Organization, i: number) => (
+                      <span key={i} className="px-2.5 py-1 bg-white border border-gray-200 rounded-lg text-sm text-gray-700 font-medium">
+                        {o.name || '—'}
+                      </span>
+                    ))}
+                  </div>
+                ) : <p className="text-sm text-gray-400 italic">—</p>}
+              </div>
+
+              <div className="bg-gray-50 border border-gray-100 rounded-xl p-4">
+                <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">Owner Organization</p>
+                {Array.isArray(selectedRisk.ownerOrganizations) && selectedRisk.ownerOrganizations.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedRisk.ownerOrganizations.map((o, i: number) => (
+                      <span key={i} className="px-2.5 py-1 bg-white border border-gray-200 rounded-lg text-sm text-gray-700 font-medium">
+                        {o.name || '—'}
+                      </span>
+                    ))}
+                  </div>
+                ) : <p className="text-sm text-gray-400 italic">No owner assigned</p>}
+              </div>
             </div>
 
             {/* Mitigation Success */}
@@ -433,10 +502,38 @@ function ClosedRisksContent() {
 
             {/* Timestamps */}
             <div className="flex flex-wrap gap-4 pt-3 border-t border-gray-100 text-xs text-gray-400">
+              {selectedRisk.createdBy?.name && (
+                <span>Submitted by: <span className="text-gray-600 font-medium">{selectedRisk.createdBy.name}</span></span>
+              )}
               <span>Created: <span className="text-gray-600 font-medium">{selectedRisk.createdAt ? new Date(selectedRisk.createdAt).toLocaleString() : '—'}</span></span>
               <span>Updated: <span className="text-gray-600 font-medium">{selectedRisk.updatedAt ? new Date(selectedRisk.updatedAt).toLocaleString() : '—'}</span></span>
             </div>
 
+          </div>
+        </Modal>
+      )}
+
+      {/* Reopen confirmation */}
+      {reopenTarget && (
+        <Modal isOpen={!!reopenTarget} onClose={() => { if (!reopening) setReopenTarget(null); }} title="Reopen Risk" size="sm" showCloseButton>
+          <div className="space-y-4 text-gray-900">
+            <p className="text-sm text-gray-600">
+              Reopen <span className="font-semibold text-gray-900">&quot;{reopenTarget.title}&quot;</span>? This moves it back to <span className="font-medium">Approved</span> and returns it to the active shared risk register.
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="outline" size="sm" onClick={() => setReopenTarget(null)} disabled={reopening}>
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => handleReopen(reopenTarget)}
+                disabled={reopening}
+                className="bg-[#2a9d8f] hover:bg-[#2a9d8f]/90"
+              >
+                {reopening ? 'Reopening…' : 'Reopen Risk'}
+              </Button>
+            </div>
           </div>
         </Modal>
       )}
