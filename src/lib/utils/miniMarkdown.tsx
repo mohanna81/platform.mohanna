@@ -18,8 +18,8 @@ function renderInlineBold(text: string, keyPrefix: string): React.ReactNode[] {
 }
 
 /** Renders a small, safe-by-construction "mini markdown" subset used for
- *  meeting minutes: **bold**, "- "/"• " bullet lines, and "1. " numbered
- *  lines. Deliberately not a full markdown parser and never uses
+ *  meeting minutes: **bold**, "- "/"• " bullet lines, "1. " numbered lines,
+ *  and plain lines. Deliberately not a full markdown parser and never uses
  *  dangerouslySetInnerHTML — keep it that way; anything richer needs a real
  *  sanitizer on both write and read paths. */
 export function renderMiniMarkdown(text: string | undefined | null): React.ReactNode {
@@ -30,25 +30,7 @@ export function renderMiniMarkdown(text: string | undefined | null): React.React
   let key = 0;
 
   while (i < lines.length) {
-    const bulletMatch = lines[i].match(BULLET_RE);
-    const numberedMatch = !bulletMatch ? lines[i].match(NUMBERED_RE) : null;
-
-    if (bulletMatch) {
-      const items: string[] = [];
-      while (i < lines.length) {
-        const m = lines[i].match(BULLET_RE);
-        if (!m) break;
-        items.push(m[1]);
-        i++;
-      }
-      const groupKey = key++;
-      blocks.push(
-        <ul key={`ul-${groupKey}`} className="list-disc pl-5 space-y-0.5">
-          {items.map((item, idx) => <li key={idx}>{renderInlineBold(item, `ul-${groupKey}-${idx}`)}</li>)}
-        </ul>
-      );
-      continue;
-    }
+    const numberedMatch = lines[i].match(NUMBERED_RE);
 
     if (numberedMatch) {
       const items: string[] = [];
@@ -60,7 +42,7 @@ export function renderMiniMarkdown(text: string | undefined | null): React.React
       }
       const groupKey = key++;
       blocks.push(
-        <ol key={`ol-${groupKey}`} className="list-decimal pl-5 space-y-0.5">
+        <ol key={`ol-${groupKey}`} className="list-decimal pl-5 space-y-1">
           {items.map((item, idx) => <li key={idx}>{renderInlineBold(item, `ol-${groupKey}-${idx}`)}</li>)}
         </ol>
       );
@@ -69,17 +51,31 @@ export function renderMiniMarkdown(text: string | undefined | null): React.React
 
     if (lines[i].trim() === '') {
       blocks.push(<div key={`sp-${key++}`} className="h-2" />);
-    } else {
-      blocks.push(<p key={`p-${key++}`}>{renderInlineBold(lines[i], `p-${key}`)}</p>);
+      i++;
+      continue;
     }
-    i++;
+
+    // Every other non-blank line becomes a bullet item, whether or not it
+    // was explicitly typed with a "- "/"• " prefix -- minutes are typically
+    // jotted one short thought per line, inconsistently prefixed, and
+    // rendering the unprefixed ones as flush, unmarked paragraphs made
+    // several in a row read as one dense, hard-to-scan block. Grouping
+    // every run of them into a single bulleted list (same treatment as
+    // mitigation/preventive/reactive measures elsewhere) gives each line
+    // its own marker and consistent spacing instead.
+    const items: string[] = [];
+    while (i < lines.length && lines[i].trim() !== '' && !lines[i].match(NUMBERED_RE)) {
+      const m = lines[i].match(BULLET_RE);
+      items.push(m ? m[1] : lines[i]);
+      i++;
+    }
+    const groupKey = key++;
+    blocks.push(
+      <ul key={`ul-${groupKey}`} className="list-disc pl-5 space-y-1">
+        {items.map((item, idx) => <li key={idx}>{renderInlineBold(item, `ul-${groupKey}-${idx}`)}</li>)}
+      </ul>
+    );
   }
 
-  // A plain, non-bulleted line becomes its own <p> with no margin of its
-  // own, so several in a row (the common shape for free-typed minutes, one
-  // short line per thought) rendered flush against each other with zero
-  // gap -- a dense, hard-to-scan block indistinguishable from one run-on
-  // paragraph. space-y here gives every block (paragraph, list, spacer)
-  // consistent breathing room instead.
-  return <div className="space-y-1.5">{blocks}</div>;
+  return <div className="space-y-2">{blocks}</div>;
 }
