@@ -75,5 +75,11 @@ export function renderMiniMarkdown(text: string | undefined | null): React.React
     i++;
   }
 
-  return <>{blocks}</>;
+  // A plain, non-bulleted line becomes its own <p> with no margin of its
+  // own, so several in a row (the common shape for free-typed minutes, one
+  // short line per thought) rendered flush against each other with zero
+  // gap -- a dense, hard-to-scan block indistinguishable from one run-on
+  // paragraph. space-y here gives every block (paragraph, list, spacer)
+  // consistent breathing room instead.
+  return <div className="space-y-1.5">{blocks}</div>;
 }
