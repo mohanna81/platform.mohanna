@@ -3,6 +3,7 @@ import Button from '../common/Button';
 import InputField from '../common/InputField';
 import Dropdown from '../common/Dropdown';
 import TextArea from '../common/TextArea';
+import FormattedTextArea from '../common/FormattedTextArea';
 import Modal from '../common/Modal';
 import { fetchConsortiaByRole } from '@/lib/api/services/consortia';
 import { fetchOrganizationsByConsortia } from '@/lib/api/services/organizations';
@@ -370,7 +371,7 @@ const NewRiskModal: React.FC<NewRiskModalProps> = ({ isOpen, onClose, editMode =
           onChange={setTrigger}
           error={errors.trigger}
         />
-        <TextArea
+        <FormattedTextArea
           label={<span>Mitigation Measures <span title="Actions to reduce the likelihood or impact of this risk" className="inline-flex items-center justify-center align-middle cursor-pointer text-gray-400 hover:text-gray-700 border border-gray-300 rounded-full w-4 h-4 text-xs ml-1">?</span></span>}
           placeholder="Describe the actions to reduce the likelihood or impact of this risk"
           value={mitigation}

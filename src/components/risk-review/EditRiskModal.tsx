@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Modal from '@/components/common/Modal';
 import InputField from '@/components/common/InputField';
 import TextArea from '@/components/common/TextArea';
+import FormattedTextArea from '@/components/common/FormattedTextArea';
 import Button from '@/components/common/Button';
 import Toggle from '@/components/common/Toggle';
 import Dropdown from '@/components/common/Dropdown';
@@ -754,7 +755,7 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
             />
             
             {!hideMitigationForOrgUser && (
-              <TextArea
+              <FormattedTextArea
                 label="Mitigation"
                 value={form.mitigation}
                 onChange={val => handleChange('mitigation', val)}
@@ -769,7 +770,7 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
           <div className="space-y-4">
             <h3 className="text-lg font-semibold text-gray-900 border-b border-gray-200 pb-2">Response Measures</h3>
 
-            <TextArea
+            <FormattedTextArea
               label="Preventive Measures"
               value={form.preventive}
               onChange={val => handleChange('preventive', val)}
@@ -777,7 +778,7 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
               disabled={!isFacilitator}
             />
 
-            <TextArea
+            <FormattedTextArea
               label="Reactive Measures"
               value={form.reactive}
               onChange={val => handleChange('reactive', val)}
