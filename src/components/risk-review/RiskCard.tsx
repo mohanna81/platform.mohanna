@@ -431,7 +431,7 @@ export default function RiskCard({
                     </svg>
                     Mitigation Measures
                   </h4>
-                  <MeasureLines value={risk.mitigationMeasures} className="text-green-800 text-sm" />
+                  <MeasureLines value={risk.mitigationMeasures} className="text-green-800 text-sm" fadeFrom="from-green-50" />
                 </div>
               </div>
             )}
@@ -446,7 +446,7 @@ export default function RiskCard({
                     </svg>
                     Preventive Measures
                   </h4>
-                  <MeasureLines value={risk.preventiveMeasures} className="text-blue-800 text-sm" />
+                  <MeasureLines value={risk.preventiveMeasures} className="text-blue-800 text-sm" fadeFrom="from-blue-50" />
                 </div>
               </div>
             )}
@@ -461,7 +461,7 @@ export default function RiskCard({
                     </svg>
                     Reactive Measures
                   </h4>
-                  <MeasureLines value={risk.reactiveMeasures} className="text-purple-800 text-sm" />
+                  <MeasureLines value={risk.reactiveMeasures} className="text-purple-800 text-sm" fadeFrom="from-purple-50" />
                 </div>
               </div>
             )}

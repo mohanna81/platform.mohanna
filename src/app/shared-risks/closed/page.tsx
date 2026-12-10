@@ -8,6 +8,7 @@ import RotatingMessageLoader from '@/components/common/RotatingMessageLoader';
 import Modal from '@/components/common/Modal';
 import Button from '@/components/common/Button';
 import InputField from '@/components/common/InputField';
+import MeasureLines from '@/components/common/MeasureLines';
 import { risksService, Risk, Consortium } from '@/lib/api/services/risks';
 import { showToast } from '@/lib/utils/toast';
 import { useAuth } from '@/lib/auth/AuthContext';
@@ -414,7 +415,7 @@ function ClosedRisksContent() {
                 ].map(({ label, value, icon, accent }) => (
                   <div key={label} className={`w-full bg-gray-50 border border-gray-100 border-l-4 ${accent} rounded-xl p-4`}>
                     <p className="text-xs font-semibold text-gray-500 mb-1.5">{icon} {label}</p>
-                    <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap">{value || '—'}</p>
+                    <MeasureLines value={value} fadeFrom="from-gray-50" />
                   </div>
                 ))}
               </div>

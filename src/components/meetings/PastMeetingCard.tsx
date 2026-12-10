@@ -4,6 +4,7 @@ import Button from '@/components/common/Button';
 import Modal from '@/components/common/Modal';
 import { formatDateTimeRangeWithTimezone } from '@/lib/utils/timezone';
 import { renderMiniMarkdown } from '@/lib/utils/miniMarkdown';
+import ExpandableBlock from '@/components/common/ExpandableBlock';
 
 interface PastMeetingCardProps {
   meeting: Meeting;
@@ -61,7 +62,9 @@ const PastMeetingCard: React.FC<PastMeetingCardProps> = ({ meeting, onEdit, onDe
         {meeting.minutes && (
           <div className="mb-2 text-sm">
             <span className="font-semibold text-[#0b1320]">Minutes:</span>
-            <div className="ml-2 text-[#222b3a]">{renderMiniMarkdown(meeting.minutes)}</div>
+            <div className="ml-2 text-[#222b3a]">
+              <ExpandableBlock collapsedHeight={110}>{renderMiniMarkdown(meeting.minutes)}</ExpandableBlock>
+            </div>
           </div>
         )}
         {/* Action Items (show summary, details in modal) */}
@@ -208,7 +211,9 @@ const PastMeetingCard: React.FC<PastMeetingCardProps> = ({ meeting, onEdit, onDe
           {meeting.minutes && (
             <div className="mb-2 text-sm">
               <span className="font-semibold text-[#0b1320]">Minutes:</span>
-              <div className="ml-2 text-[#222b3a]">{renderMiniMarkdown(meeting.minutes)}</div>
+              <div className="ml-2 text-[#222b3a]">
+                <ExpandableBlock collapsedHeight={240}>{renderMiniMarkdown(meeting.minutes)}</ExpandableBlock>
+              </div>
             </div>
           )}
           {/* Links in Past Meeting Modal */}
