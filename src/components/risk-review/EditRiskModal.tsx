@@ -668,6 +668,14 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-6 text-black max-h-[70vh] overflow-y-auto pr-2">
+          {!consortiumWritable && (
+            <div className="flex items-start gap-2 text-sm text-gray-600 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5">
+              <svg className="w-4 h-4 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+              </svg>
+              <span>This consortium closed over 30 days ago and is now read-only. You can view this risk but not edit it -- ask an Admin to reopen the consortium.</span>
+            </div>
+          )}
           {/* Basic Information Section */}
           <div className="space-y-4">
             <h3 className="text-lg font-semibold text-gray-900 border-b border-gray-200 pb-2">Basic Information</h3>
@@ -677,9 +685,9 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
               value={form.title}
               onChange={val => handleChange('title', val)}
               required
-              disabled={!isFacilitator && orgUserLocked}
+              disabled={(!isFacilitator && orgUserLocked) || !consortiumWritable}
             />
-            
+
             <Dropdown
               label="Consortium"
               options={consortia}
@@ -696,16 +704,16 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
               value={form.category}
               onChange={val => handleChange('category', val)}
               required
-              disabled={!isFacilitator && orgUserLocked}
+              disabled={(!isFacilitator && orgUserLocked) || !consortiumWritable}
             />
-            
+
             <TextArea
               label="Statement"
               value={form.statement}
               onChange={val => handleChange('statement', val)}
               required
               rows={3}
-              disabled={!isFacilitator && orgUserLocked}
+              disabled={(!isFacilitator && orgUserLocked) || !consortiumWritable}
             />
           </div>
 
@@ -722,7 +730,7 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
                 onChange={val => handleChange('likelihood', val)}
                 required
                 fullWidth
-                disabled={!isFacilitator && orgUserLocked}
+                disabled={(!isFacilitator && orgUserLocked) || !consortiumWritable}
               />
               <Dropdown
                 label="Severity (Impact)"
@@ -731,7 +739,7 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
                 onChange={val => handleChange('severity', val)}
                 required
                 fullWidth
-                disabled={!isFacilitator && orgUserLocked}
+                disabled={(!isFacilitator && orgUserLocked) || !consortiumWritable}
               />
               <InputField
                 label="Risk Score"
@@ -751,24 +759,25 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
               value={form.trigger}
               onChange={val => handleChange('trigger', val)}
               rows={3}
-              disabled={!isFacilitator && orgUserLocked}
+              disabled={(!isFacilitator && orgUserLocked) || !consortiumWritable}
             />
-            
+
             <Toggle
               label="Risk trigger status"
               checked={form.triggerActive}
               onChange={handleToggleChange}
               showWarningIcon={true}
               className="py-2"
+              disabled={!consortiumWritable}
             />
-            
+
             {!hideMitigationForOrgUser && (
               <FormattedTextArea
                 label="Mitigation"
                 value={form.mitigation}
                 onChange={val => handleChange('mitigation', val)}
                 rows={3}
-                disabled={!isFacilitator}
+                disabled={!isFacilitator || !consortiumWritable}
               />
             )}
           </div>
@@ -783,7 +792,7 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
               value={form.preventive}
               onChange={val => handleChange('preventive', val)}
               rows={3}
-              disabled={!isFacilitator}
+              disabled={!isFacilitator || !consortiumWritable}
             />
 
             <FormattedTextArea
@@ -791,7 +800,7 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
               value={form.reactive}
               onChange={val => handleChange('reactive', val)}
               rows={3}
-              disabled={!isFacilitator}
+              disabled={!isFacilitator || !consortiumWritable}
             />
           </div>
           )}
@@ -817,7 +826,7 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
                     setOwnerOrganizationIds((prev) => [...prev, v]);
                   }}
                   fullWidth
-                  disabled={consortiumOrganizations.length === 0}
+                  disabled={consortiumOrganizations.length === 0 || !consortiumWritable}
                 />
                 {ownerOrganizationIds.length > 0 && (
                   <div className="mt-2 space-y-1">
@@ -826,11 +835,13 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
                       return (
                         <div key={orgId} className="flex items-center justify-between bg-indigo-50 border border-indigo-200 px-3 py-1.5 rounded-lg text-sm">
                           <span className="text-gray-800 font-medium">{org?.name || orgId}</span>
-                          <button
-                            type="button"
-                            onClick={() => setOwnerOrganizationIds((prev) => prev.filter((id) => id !== orgId))}
-                            className="text-red-500 hover:text-red-700 font-bold ml-2 text-base leading-none"
-                          >×</button>
+                          {consortiumWritable && (
+                            <button
+                              type="button"
+                              onClick={() => setOwnerOrganizationIds((prev) => prev.filter((id) => id !== orgId))}
+                              className="text-red-500 hover:text-red-700 font-bold ml-2 text-base leading-none"
+                            >×</button>
+                          )}
                         </div>
                       );
                     })}
@@ -879,7 +890,7 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
                       <label className="block text-sm font-semibold text-gray-800">
                         {role.orgName || `Organization ${roleIndex + 1}`}
                       </label>
-                      {isFacilitator && (
+                      {isFacilitator && consortiumWritable && (
                         <button
                           type="button"
                           onClick={() => handleAddOrgMeasure(roleIndex)}
@@ -905,10 +916,10 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
                               rows={2}
                               placeholder={`Measure ${measureIndex + 1} for ${role.orgName}`}
                               value={measure}
-                              disabled={!isFacilitator}
+                              disabled={!isFacilitator || !consortiumWritable}
                               onChange={e => handleOrgMeasureChange(roleIndex, measureIndex, e.target.value)}
                             />
-                            {isFacilitator && role.measures.length > 1 && (
+                            {isFacilitator && consortiumWritable && role.measures.length > 1 && (
                               <button
                                 type="button"
                                 onClick={() => handleRemoveOrgMeasure(roleIndex, measureIndex)}
@@ -1001,25 +1012,25 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
             {user?.role === 'Organization User' ? (
               riskStatus === 'Draft' ? (
                 <>
-                  <Button type="submit" variant="outline" disabled={submitting} onClick={(e) => handleSubmit(e, false)}>
+                  <Button type="submit" variant="outline" disabled={submitting || !consortiumWritable} onClick={(e) => handleSubmit(e, false)}>
                     {submitting ? 'Saving...' : 'Save as Draft'}
                   </Button>
-                  <Button type="button" variant="primary" disabled={submitting} onClick={(e) => handleSubmit(e, true)}>
+                  <Button type="button" variant="primary" disabled={submitting || !consortiumWritable} onClick={(e) => handleSubmit(e, true)}>
                     {submitting ? 'Submitting...' : 'Submit for Review'}
                   </Button>
                 </>
               ) : riskStatus === 'Rejected' ? (
                 <>
-                  <Button type="submit" variant="outline" disabled={submitting} onClick={(e) => handleSubmit(e, false)}>
+                  <Button type="submit" variant="outline" disabled={submitting || !consortiumWritable} onClick={(e) => handleSubmit(e, false)}>
                     {submitting ? 'Saving...' : 'Save Changes'}
                   </Button>
-                  <Button type="button" variant="primary" disabled={submitting} onClick={(e) => handleSubmit(e, true)}>
+                  <Button type="button" variant="primary" disabled={submitting || !consortiumWritable} onClick={(e) => handleSubmit(e, true)}>
                     {submitting ? 'Submitting...' : 'Resubmit for Review'}
                   </Button>
                 </>
               ) : null /* Pending/Approved/Closed — nothing to save, fields are locked above */
             ) : (
-              <Button type="submit" variant="primary" disabled={submitting}>{submitting ? 'Saving...' : 'Save Changes'}</Button>
+              <Button type="submit" variant="primary" disabled={submitting || !consortiumWritable}>{submitting ? 'Saving...' : 'Save Changes'}</Button>
             )}
           </div>
         </form>
