@@ -113,11 +113,18 @@ const DashboardStatsGrid = () => {
   });
   const [loading, setLoading] = React.useState(true);
   const [lastUpdated, setLastUpdated] = React.useState<Date>(new Date());
+  // Toggling the header's consortium filter re-fires this fetch on every
+  // click -- with 6 parallel API calls per fetch, a stale request from an
+  // earlier selection can resolve after a newer one and overwrite the
+  // display with numbers that don't match what's currently checked. Only
+  // the most recently *started* request is allowed to commit its result.
+  const latestRequestIdRef = React.useRef(0);
 
   const hasAdminPrivileges = roleHelpers.hasAdminPrivileges();
   const isFacilitator = roleHelpers.isFacilitator();
 
   const fetchDashboardStats = React.useCallback(async () => {
+    const requestId = ++latestRequestIdRef.current;
     try {
       setLoading(true);
       
@@ -884,10 +891,14 @@ const DashboardStatsGrid = () => {
         response = await dashboardService.getDashboardStats(consortiumId, user?.id);
       }
       
+      // A newer filter selection has already started its own fetch -- drop
+      // this now-stale result instead of letting it overwrite fresher data.
+      if (requestId !== latestRequestIdRef.current) return;
+
       if (response.success && response.data) {
         setStats(response.data as DashboardStatsWithAdditional | FacilitatorDashboardStatsWithAdditional | AdminDashboardStatsWithAdditional);
         setLastUpdated(new Date());
-        
+
         // Log role-specific metrics for debugging
         if (isFacilitator) {
           const facilitatorStats = response.data as FacilitatorDashboardStats;
@@ -928,7 +939,9 @@ const DashboardStatsGrid = () => {
       console.error('Error fetching dashboard stats:', error);
       showToast.error('Failed to load dashboard statistics');
     } finally {
-      setLoading(false);
+      if (requestId === latestRequestIdRef.current) {
+        setLoading(false);
+      }
     }
   }, [isFacilitator, hasAdminPrivileges, effectiveConsortiumIds, user]);
 
