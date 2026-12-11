@@ -23,6 +23,7 @@ const EditConsortiumModal: React.FC<EditConsortiumModalProps> = ({ isOpen, onClo
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
   const [showCloseConfirm, setShowCloseConfirm] = useState(false);
+  const [closeImmediately, setCloseImmediately] = useState(false);
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
   const [loading, setLoading] = useState(false);
 
@@ -35,6 +36,7 @@ const EditConsortiumModal: React.FC<EditConsortiumModalProps> = ({ isOpen, onClo
     setIsSubmitting(false);
     setIsClosing(false);
     setShowCloseConfirm(false);
+    setCloseImmediately(false);
     setErrors({});
     setLoading(false);
   };
@@ -98,10 +100,15 @@ const EditConsortiumModal: React.FC<EditConsortiumModalProps> = ({ isOpen, onClo
     const newStatus = status === 'Active' ? 'Closed' : 'Active';
     setIsClosing(true);
     try {
-      await consortiaService.updateConsortiumStatus(consortiumId, newStatus);
+      await consortiaService.updateConsortiumStatus(consortiumId, newStatus, newStatus === 'Closed' && closeImmediately);
       setStatus(newStatus);
       setShowCloseConfirm(false);
-      showToast.success(`Consortium ${newStatus === 'Closed' ? 'closed' : 'reopened'} successfully`);
+      setCloseImmediately(false);
+      showToast.success(
+        newStatus === 'Closed'
+          ? (closeImmediately ? 'Consortium closed and made read-only immediately' : 'Consortium closed successfully')
+          : 'Consortium reopened successfully'
+      );
       onUpdated();
     } catch {
       showToast.error('Failed to update consortium status');
@@ -214,6 +221,20 @@ const EditConsortiumModal: React.FC<EditConsortiumModalProps> = ({ isOpen, onClo
                     ? 'Are you sure you want to close this consortium?'
                     : 'Reopen this consortium?'}
                 </p>
+                {status === 'Active' && (
+                  <label className="flex items-start gap-2 mb-2 text-xs text-red-800 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={closeImmediately}
+                      onChange={(e) => setCloseImmediately(e.target.checked)}
+                      className="mt-0.5"
+                    />
+                    <span>
+                      Close immediately (skip the 30-day grace period) -- Facilitators and Organization Users
+                      lose write access to this consortium right away instead of after a countdown.
+                    </span>
+                  </label>
+                )}
                 <div className="flex gap-2">
                   <button
                     type="button"
@@ -225,7 +246,11 @@ const EditConsortiumModal: React.FC<EditConsortiumModalProps> = ({ isOpen, onClo
                         : 'bg-blue-600 hover:bg-blue-700 disabled:opacity-50'
                     }`}
                   >
-                    {isClosing ? 'Updating...' : status === 'Active' ? 'Yes, Close' : 'Yes, Reopen'}
+                    {isClosing
+                      ? 'Updating...'
+                      : status === 'Active'
+                        ? (closeImmediately ? 'Yes, Close Immediately' : 'Yes, Close')
+                        : 'Yes, Reopen'}
                   </button>
                   <button
                     type="button"

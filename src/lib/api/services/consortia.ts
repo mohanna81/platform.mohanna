@@ -108,9 +108,10 @@ export const consortiaService = {
     );
   },
 
-  // Update consortium status (Active / Closed)
-  async updateConsortiumStatus(id: string, status: 'Active' | 'Closed') {
-    return apiClient.patch<CreateConsortiumResponse>(`/consortia/${id}/status`, { status });
+  // Update consortium status (Active / Closed). `immediate` skips the 30-day
+  // grace period entirely, making a Closed consortium read-only right away.
+  async updateConsortiumStatus(id: string, status: 'Active' | 'Closed', immediate?: boolean) {
+    return apiClient.patch<CreateConsortiumResponse>(`/consortia/${id}/status`, { status, immediate });
   },
 
   // Ask an Admin to reopen a consortium that's past its 30-day grace period
