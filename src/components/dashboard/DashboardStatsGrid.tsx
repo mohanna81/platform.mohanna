@@ -233,17 +233,22 @@ const DashboardStatsGrid = () => {
             const userId = user.id;
             const userOrganizationId = user.organizationId;
 
-            // For facilitators, check consortium first (but don't return early - continue to other checks)
-            let isInConsortium = false;
-            if (Array.isArray(item.consortium)) {
-              const itemConsortiumIds = item.consortium.map((c: any) => getEntityId(c)).filter(Boolean);
-              isInConsortium = itemConsortiumIds.some((consortiumId: string) => userConsortiaIds.includes(consortiumId));
-            } else if (typeof item.consortium === 'object' && item.consortium !== null) {
-              const consortiumId = getEntityId(item.consortium);
-              isInConsortium = userConsortiaIds.includes(consortiumId);
-          } else {
-              isInConsortium = userConsortiaIds.includes(item.consortium as string);
+            // Final consortium-scope gate (mirrors the Action Items page's second
+            // filtering pass): an item tagged to consortia must have at least one
+            // of them in the header's selected filter, regardless of *why* the
+            // item would otherwise be visible to this facilitator (membership,
+            // direct assignment, org assignment, etc). Without this, items
+            // reaching the user only through the assignment checks below ignored
+            // the consortium filter entirely.
+            const itemConsortiumIds = Array.isArray(item.consortium)
+              ? item.consortium.map((c: any) => getEntityId(c)).filter(Boolean)
+              : [getEntityId(item.consortium)].filter(Boolean);
+            if (itemConsortiumIds.length > 0 && !itemConsortiumIds.some((id: string) => effectiveConsortiumIds.includes(id))) {
+              return false;
             }
+
+            // For facilitators, check consortium first (but don't return early - continue to other checks)
+            const isInConsortium = itemConsortiumIds.some((consortiumId: string) => userConsortiaIds.includes(consortiumId));
 
             if (isInConsortium) return true;
 
