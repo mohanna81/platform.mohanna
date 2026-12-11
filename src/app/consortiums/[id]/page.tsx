@@ -12,6 +12,7 @@ import ConfirmationModal from '@/components/common/ConfirmationModal';
 import Loader from '@/components/common/Loader';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { normalizeRole } from '@/lib/utils/roleHierarchy';
+import { getConsortiumLifecycle } from '@/lib/utils/consortiumLifecycle';
 
 function isOrganization(obj: unknown): obj is Organization {
   return typeof obj === 'object' && obj !== null && '_id' in obj && 'name' in obj;
@@ -187,9 +188,31 @@ export default function ConsortiumDetailPage() {
           <div className="flex items-center justify-between mb-2">
             <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
               {consortium.name}
-              <span className={`text-xs px-2 py-0.5 rounded-full font-medium ml-2 align-middle ${
-                consortium.status === 'Closed' ? 'bg-gray-200 text-gray-600' : 'bg-yellow-100 text-yellow-800'
-              }`}>{consortium.status || 'Active'}</span>
+              {(() => {
+                const lifecycle = getConsortiumLifecycle(consortium);
+                if (!lifecycle.isClosed) {
+                  return (
+                    <span className="text-xs px-2 py-0.5 rounded-full font-medium ml-2 align-middle bg-yellow-100 text-yellow-800">
+                      {consortium.status || 'Active'}
+                    </span>
+                  );
+                }
+                if (!lifecycle.isExpired) {
+                  return (
+                    <span
+                      title={`This consortium closed and will become read-only in ${lifecycle.daysRemaining} day(s).`}
+                      className="text-xs px-2 py-0.5 rounded-full font-medium ml-2 align-middle bg-amber-100 text-amber-800"
+                    >
+                      Closes in {lifecycle.daysRemaining}d
+                    </span>
+                  );
+                }
+                return (
+                  <span className="text-xs px-2 py-0.5 rounded-full font-medium ml-2 align-middle bg-gray-200 text-gray-600">
+                    Closed
+                  </span>
+                );
+              })()}
             </h1>
             {canEditConsortium && (
               <div className="flex gap-2">
