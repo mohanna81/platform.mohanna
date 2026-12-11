@@ -71,21 +71,35 @@ export const ConsortiumProvider: React.FC<{ children: ReactNode }> = ({ children
     loadConsortia();
   }, [loadConsortia]);
 
-  const setSelectedConsortiumIds = (ids: string[]) => {
+  const setSelectedConsortiumIds = useCallback((ids: string[]) => {
     setSelectedConsortiumIdsState(ids);
     if (typeof window !== 'undefined') {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(ids));
     }
-  };
+  }, []);
 
-  const allIds = allConsortia.map((c) => c._id);
+  // Every page that reads effectiveConsortiumIds puts it in a useEffect/
+  // useMemo dependency array, so a *new array reference* on every render --
+  // even one with identical contents -- re-triggers all of their fetches.
+  // ConsortiumProvider wraps the whole app, so it re-renders on basically
+  // any state change anywhere (e.g. AuthContext's unmemoized value object),
+  // which without this memoization meant those fetches were restarting far
+  // more often than the user's filter selection actually changed, and could
+  // show whichever one happened to resolve last.
+  const allIds = React.useMemo(() => allConsortia.map((c) => c._id), [allConsortia]);
   // Drop any previously-selected id that's no longer in the role's visible set
   // (e.g. user switched roles) so effectiveConsortiumIds never references a
   // consortium the current role can't see.
-  const validSelectedIds = selectedConsortiumIds.filter((id) => allIds.includes(id));
-  const effectiveConsortiumIds = validSelectedIds.length ? validSelectedIds : allIds;
+  const validSelectedIds = React.useMemo(
+    () => selectedConsortiumIds.filter((id) => allIds.includes(id)),
+    [selectedConsortiumIds, allIds]
+  );
+  const effectiveConsortiumIds = React.useMemo(
+    () => (validSelectedIds.length ? validSelectedIds : allIds),
+    [validSelectedIds, allIds]
+  );
 
-  const value: ConsortiumContextType = {
+  const value = React.useMemo<ConsortiumContextType>(() => ({
     allConsortia,
     selectedConsortiumIds: validSelectedIds,
     setSelectedConsortiumIds,
@@ -93,7 +107,7 @@ export const ConsortiumProvider: React.FC<{ children: ReactNode }> = ({ children
     isFilterActive: validSelectedIds.length > 0,
     consortiaLoading,
     refreshConsortia: loadConsortia,
-  };
+  }), [allConsortia, validSelectedIds, setSelectedConsortiumIds, effectiveConsortiumIds, consortiaLoading, loadConsortia]);
 
   return (
     <ConsortiumContext.Provider value={value}>
