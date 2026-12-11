@@ -8,6 +8,7 @@ import RiskAuditModal from '@/components/common/RiskAuditModal';
 import Dropdown from '@/components/common/Dropdown';
 import MeasureLines from '@/components/common/MeasureLines';
 import { useAuth } from '@/lib/auth/AuthContext';
+import { useConsortium } from '@/lib/context/ConsortiumContext';
 
 const getOrgId = (org?: { _id?: string; id?: string } | null) => org?._id || org?.id;
 
@@ -250,6 +251,7 @@ const MyRisksList = ({ statusFilter, refreshKey, targetRiskId, initialOwnedFilte
   const [ownershipFilter, setOwnershipFilter] = useState<'all' | 'owned'>(initialOwnedFilter ? 'owned' : 'all');
   const { user } = useAuth();
   const isOrgUser = user?.role === 'Organization User';
+  const { effectiveConsortiumIds, isFilterActive, consortiaLoading } = useConsortium();
 
   useEffect(() => {
     if (initialOwnedFilter) setOwnershipFilter('owned');
@@ -304,8 +306,18 @@ const MyRisksList = ({ statusFilter, refreshKey, targetRiskId, initialOwnedFilte
     const showOwnershipFilter = statusFilter === 'All Risks' || statusFilter === 'Shared';
     if (showOwnershipFilter && ownershipFilter === 'owned') filtered = filtered.filter(isOwnedByUser);
 
+    // Apply the header's global consortium filter, same as every other page.
+    if (!consortiaLoading) {
+      filtered = filtered.filter((risk) => {
+        const riskConsortiumIds = Array.isArray(risk.consortium) ? risk.consortium.map(c => c._id) : [];
+        if (isFilterActive && riskConsortiumIds.length === 0) return false;
+        if (riskConsortiumIds.length > 0 && !riskConsortiumIds.some(id => effectiveConsortiumIds.includes(id))) return false;
+        return true;
+      });
+    }
+
     return filtered;
-  }, [statusFilter, ownershipFilter, isOwnedByUser, isOrgUser, isMyOrgRisk]);
+  }, [statusFilter, ownershipFilter, isOwnedByUser, isOrgUser, isMyOrgRisk, effectiveConsortiumIds, isFilterActive, consortiaLoading]);
 
   const refreshRisks = useCallback(async () => {
     setLoadingState({
