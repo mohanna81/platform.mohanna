@@ -52,12 +52,12 @@ export default function ConsortiumFilterDropdown() {
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full border text-xs sm:text-sm font-semibold transition cursor-pointer max-w-[200px] ${
+        className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full border text-xs sm:text-sm font-semibold transition cursor-pointer max-w-[260px] ${
           isFilterActive
             ? 'bg-[#2a9d8f]/10 text-[#2a9d8f] border-[#2a9d8f]/30 hover:bg-[#2a9d8f]/20'
             : 'bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100'
         }`}
-        title="Filter the whole app down to selected consortia"
+        title={singleSelected ? singleSelected.name : 'Filter the whole app down to selected consortia'}
       >
         <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4h18M6 8h12M10 12h4" />
@@ -69,7 +69,7 @@ export default function ConsortiumFilterDropdown() {
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-72 bg-white border border-gray-200 rounded-xl shadow-lg z-50 overflow-hidden">
+        <div className="absolute right-0 mt-2 w-[22rem] max-w-[90vw] bg-white border border-gray-200 rounded-xl shadow-lg z-50 overflow-hidden">
           <div className="flex items-center justify-between px-3 py-2 border-b border-gray-100">
             <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Filter by consortium</span>
             <div className="flex items-center gap-2">
@@ -96,18 +96,19 @@ export default function ConsortiumFilterDropdown() {
               return (
                 <label
                   key={c._id}
-                  className="flex items-center gap-2.5 px-3 py-2.5 text-sm hover:bg-gray-50 cursor-pointer border-b border-gray-50 last:border-b-0"
+                  title={c.name}
+                  className="flex items-start gap-2.5 px-3 py-2.5 text-sm hover:bg-gray-50 cursor-pointer border-b border-gray-50 last:border-b-0"
                 >
                   <input
                     type="checkbox"
                     checked={checked}
                     onChange={() => toggleConsortium(c._id)}
-                    className="w-4 h-4 rounded border-gray-300 text-[#2a9d8f] focus:ring-[#2a9d8f] cursor-pointer"
+                    className="w-4 h-4 mt-0.5 rounded border-gray-300 text-[#2a9d8f] focus:ring-[#2a9d8f] cursor-pointer flex-shrink-0"
                   />
-                  <span className="flex-1 truncate text-gray-800">{c.name}</span>
+                  <span className="flex-1 min-w-0 whitespace-normal break-words text-gray-800">{c.name}</span>
                   {lifecycle.isClosed && (
                     <span
-                      className={`text-[10px] font-medium px-2 py-0.5 rounded-full flex-shrink-0 ${
+                      className={`text-[10px] font-medium px-2 py-0.5 rounded-full flex-shrink-0 whitespace-nowrap ${
                         lifecycle.isExpired
                           ? 'bg-gray-100 text-gray-500'
                           : 'bg-amber-50 text-amber-700'
