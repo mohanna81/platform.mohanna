@@ -9,16 +9,14 @@ import Pagination from '@/components/common/Pagination';
 import PageSizeSelector from '@/components/common/PageSizeSelector';
 import RotatingMessageLoader from '@/components/common/RotatingMessageLoader';
 import { risksService, Risk } from '@/lib/api/services/risks';
-import { Consortium } from '@/lib/api/services/consortia';
 import { Organization } from '@/lib/api/services/organizations';
 import { showToast } from '@/lib/utils/toast';
-import { fetchConsortiaByRole } from '@/lib/api/services/consortia';
 import { useAuth } from '@/lib/auth/AuthContext';
+import { useConsortium } from '@/lib/context/ConsortiumContext';
 import { fetchOrganizationsByRole } from '@/lib/api/services/organizations';
 import { exportRisksToExcel } from '@/lib/utils/exportExcel';
 
 const initialFilters: SharedRisksFilters = {
-  consortium: "",
   category: "",
   organization: "",
   status: "",
@@ -27,7 +25,6 @@ const initialFilters: SharedRisksFilters = {
 
 interface LoadingState {
   risks: boolean;
-  consortia: boolean;
   organizations: boolean;
 }
 
@@ -36,10 +33,9 @@ function SharedRisksContent() {
   const [risks, setRisks] = useState<Risk[]>([]);
   const [loadingState, setLoadingState] = useState<LoadingState>({
     risks: true,
-    consortia: true,
     organizations: true,
   });
-  const [consortia, setConsortia] = useState<Consortium[]>([]);
+  const { effectiveConsortiumIds, isFilterActive, consortiaLoading } = useConsortium();
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
@@ -57,7 +53,7 @@ function SharedRisksContent() {
   }, [searchParams]);
   const targetRisk = targetRiskId ? risks.find(r => r._id === targetRiskId) ?? null : null;
 
-  const isFullyLoaded = !loadingState.risks && !loadingState.consortia && !loadingState.organizations;
+  const isFullyLoaded = !loadingState.risks && !consortiaLoading && !loadingState.organizations;
 
   const fetchApprovedRisks = useCallback(async () => {
     setLoadingState(prev => ({ ...prev, risks: true }));
@@ -78,31 +74,6 @@ function SharedRisksContent() {
       setLoadingState(prev => ({ ...prev, risks: false }));
     }
   }, []);
-
-  const fetchConsortia = useCallback(async () => {
-    if (!user) {
-      setLoadingState(prev => ({ ...prev, consortia: false }));
-      return;
-    }
-    
-    setLoadingState(prev => ({ ...prev, consortia: true }));
-    try {
-      const consortia = await fetchConsortiaByRole(user);
-      
-      if (Array.isArray(consortia)) {
-        setConsortia(consortia);
-      } else {
-        setConsortia([]);
-        console.warn('Consortia fetch returned non-array:', consortia);
-      }
-    } catch (error) {
-      console.error('Error fetching consortia:', error);
-      setConsortia([]);
-      showToast.error('Failed to load consortia');
-    } finally {
-      setLoadingState(prev => ({ ...prev, consortia: false }));
-    }
-  }, [user]);
 
   const fetchOrganizations = useCallback(async () => {
     if (!user) {
@@ -134,10 +105,9 @@ function SharedRisksContent() {
     const loadAllData = async () => {
       await Promise.all([
         fetchApprovedRisks(),
-        fetchConsortia(),
         fetchOrganizations(),
       ]);
-      
+
       if (isInitialLoad.current) {
         showToast.success('Successfully loaded shared risks');
         isInitialLoad.current = false;
@@ -145,24 +115,23 @@ function SharedRisksContent() {
     };
 
     loadAllData();
-  }, [fetchApprovedRisks, fetchConsortia, fetchOrganizations]);
+  }, [fetchApprovedRisks, fetchOrganizations]);
 
   // Debug: Log when data is fully loaded
   useEffect(() => {
     if (isFullyLoaded) {
       console.log('All data loaded - Final state:', {
         risks: risks.length,
-        consortia: consortia.length,
         organizations: organizations.length,
         userRole: user?.role
       });
-      
+
       // Warn if Organization User has no consortia
-      if (user?.role === 'Organization User' && consortia.length === 0) {
+      if (user?.role === 'Organization User' && effectiveConsortiumIds.length === 0) {
         console.warn('Organization User has no consortia loaded - this may filter out all risks');
       }
     }
-  }, [isFullyLoaded, risks.length, consortia.length, organizations.length, user?.role]);
+  }, [isFullyLoaded, risks.length, effectiveConsortiumIds.length, organizations.length, user?.role]);
 
   // Reset to first page when filters change
   useEffect(() => {
@@ -199,25 +168,18 @@ function SharedRisksContent() {
       return false;
     }
     
-    // Consortium filter - only apply if consortia have loaded
-    if (filters.consortium && filters.consortium.trim() !== '') {
-      // Specific consortium selected - filter by that consortium
-      const hasConsortium = Array.isArray(risk.consortium) && 
-        risk.consortium.some(c => c._id === filters.consortium);
-      if (!hasConsortium) {
+    // Apply the header's global consortium filter (role-scoped set of ids,
+    // narrowed further if the user has checked specific consortia there).
+    // Skip while that set is still loading, so risks aren't hidden briefly.
+    if (!consortiaLoading) {
+      const riskConsortiumIds = Array.isArray(risk.consortium) ? risk.consortium.map(c => c._id) : [];
+      if (isFilterActive && riskConsortiumIds.length === 0) {
         return false;
       }
-    } else if (consortia.length > 0) {
-      // "All Consortia" selected AND consortia have loaded
-      // Filter to show only risks from available consortia
-      const availableConsortiumIds = consortia.map(c => c._id);
-      const hasAvailableConsortium = Array.isArray(risk.consortium) && 
-        risk.consortium.some(c => availableConsortiumIds.includes(c._id));
-      if (!hasAvailableConsortium) {
+      if (riskConsortiumIds.length > 0 && !riskConsortiumIds.some(id => effectiveConsortiumIds.includes(id))) {
         return false;
       }
     }
-    // If consortia haven't loaded yet (length === 0), show all risks temporarily
     
     // Organization filter
     if (filters.organization && filters.organization.trim() !== '') {
@@ -277,7 +239,6 @@ function SharedRisksContent() {
         <SharedRisksHeader
           filters={filters}
           onFilterChange={setFilters}
-          consortia={consortia}
           organizations={organizations}
           onExportExcel={handleExportExcel}
         />

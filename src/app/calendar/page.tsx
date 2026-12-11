@@ -8,6 +8,7 @@ import { actionItemsService } from "@/lib/api/services/actionitems";
 import type { Meeting } from "@/lib/api/services/meetings";
 import type { ActionItem } from "@/lib/api/services/actionitems";
 import { formatTimeWithTimezone } from "@/lib/utils/timezone";
+import { useConsortium } from "@/lib/context/ConsortiumContext";
 
 /* ── types ── */
 type CalendarEvent =
@@ -70,6 +71,7 @@ function getActionStatusBadge(status: string) {
 /* ── component ── */
 export default function CalendarPage() {
   const { user } = useAuth();
+  const { effectiveConsortiumIds } = useConsortium();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [actionItems, setActionItems] = useState<ActionItem[]>([]);
@@ -118,24 +120,32 @@ export default function CalendarPage() {
      left unfiltered, same safety net as scopedActionItems below. ── */
   const scopedMeetings = useMemo(() => {
     const myConsortiumIds = new Set((user?.consortia || []).map(String));
-    if (myConsortiumIds.size === 0) return meetings;
     return meetings.filter(m => {
       const consortiumIds = (Array.isArray(m.consortium) ? m.consortium : [m.consortium])
         .map(getId)
         .filter(Boolean);
-      return consortiumIds.some(id => myConsortiumIds.has(id));
+      if (myConsortiumIds.size > 0 && !consortiumIds.some(id => myConsortiumIds.has(id))) return false;
+      if (consortiumIds.length > 0 && !consortiumIds.some(id => effectiveConsortiumIds.includes(id))) return false;
+      return true;
     });
-  }, [meetings, user?.consortia]);
+  }, [meetings, user?.consortia, effectiveConsortiumIds]);
 
   const scopedActionItems = useMemo(() => {
+    // Every branch below also respects the header's global consortium filter
+    // on top of its own role-based scoping.
+    const matchesGlobalFilter = (a: ActionItem) => {
+      const consortiumIds = (Array.isArray(a.consortium) ? a.consortium : [a.consortium]).map(getId).filter(Boolean);
+      return consortiumIds.length === 0 || consortiumIds.some(id => effectiveConsortiumIds.includes(id));
+    };
+
     if (isFacilitator) {
       const myConsortiumIds = new Set((user?.consortia || []).map(String));
-      if (myConsortiumIds.size === 0) return actionItems;
       return actionItems.filter(a => {
         const consortiumIds = (Array.isArray(a.consortium) ? a.consortium : [a.consortium])
           .map(getId)
           .filter(Boolean);
-        return consortiumIds.some(id => myConsortiumIds.has(id));
+        if (myConsortiumIds.size > 0 && !consortiumIds.some(id => myConsortiumIds.has(id))) return false;
+        return matchesGlobalFilter(a);
       });
     }
     if (isOrgUser) {
@@ -145,13 +155,13 @@ export default function CalendarPage() {
       const userId = user?.id;
       if (!userId) return [];
       return actionItems.filter(a => {
-        if (getId(a.assignTo) === userId || getId(a.assignToUser) === userId) return true;
-        const orgUserIds = (a.organizationUser || []).map(getId).filter(Boolean);
-        return orgUserIds.includes(userId);
+        const assigned = getId(a.assignTo) === userId || getId(a.assignToUser) === userId ||
+          (a.organizationUser || []).map(getId).filter(Boolean).includes(userId);
+        return assigned && matchesGlobalFilter(a);
       });
     }
-    return actionItems;
-  }, [actionItems, isFacilitator, isOrgUser, user?.consortia, user?.id]);
+    return actionItems.filter(matchesGlobalFilter);
+  }, [actionItems, isFacilitator, isOrgUser, user?.consortia, user?.id, effectiveConsortiumIds]);
 
   /* ── build calendar grid ── */
   const calendarDays = useMemo<CalendarDay[]>(() => {

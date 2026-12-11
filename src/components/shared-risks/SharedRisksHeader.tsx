@@ -1,11 +1,9 @@
 import React from 'react';
 import Dropdown from '../common/Dropdown';
 import InputField from '../common/InputField';
-import { Consortium } from '@/lib/api/services/consortia';
 import { Organization } from '@/lib/api/services/organizations';
 
 export type SharedRisksFilters = {
-  consortium: string;
   category: string;
   organization: string;
   status: string;
@@ -15,31 +13,19 @@ export type SharedRisksFilters = {
 const SharedRisksHeader: React.FC<{
   filters: SharedRisksFilters;
   onFilterChange: (filters: SharedRisksFilters) => void;
-  consortia: Consortium[];
   organizations: Organization[];
   onExportExcel?: () => void;
-}> = ({ filters, onFilterChange, consortia, organizations, onExportExcel }) => {
-  const hasActiveFilters = filters.consortium || filters.category || filters.organization || filters.status || filters.search;
+}> = ({ filters, onFilterChange, organizations, onExportExcel }) => {
+  const hasActiveFilters = filters.category || filters.organization || filters.status || filters.search;
 
   const clearAllFilters = () => {
     onFilterChange({
-      consortium: "",
       category: "",
       organization: "",
       status: "",
       search: "",
     });
   };
-
-
-  // Create dynamic options from API data
-  const consortiumOptions = [
-    { value: '', label: 'All Consortia' },
-    ...consortia.map((consortium: Consortium) => ({
-      value: consortium._id,
-      label: consortium.name
-    }))
-  ];
 
   const categoryOptions = [
     { value: '', label: 'All Categories' },
@@ -69,13 +55,6 @@ const SharedRisksHeader: React.FC<{
     <div className="mb-6 md:mb-8">
       <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-[#0b1320] mb-4 md:mb-8">Shared Risks</h1>
       <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 md:gap-4 items-stretch sm:items-center">
-        <Dropdown
-          options={consortiumOptions}
-          value={filters.consortium}
-          onChange={v => onFilterChange({ ...filters, consortium: v })}
-          size="md"
-          className="font-semibold w-full sm:w-auto sm:min-w-[200px]"
-        />
         <Dropdown
           options={categoryOptions}
           value={filters.category}

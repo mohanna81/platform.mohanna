@@ -105,7 +105,7 @@ const getEntityId = (value: any): string => {
 const DashboardStatsGrid = () => {
   const router = useRouter();
   const { user } = useAuth();
-  const { selectedConsortium } = useConsortium();
+  const { effectiveConsortiumIds } = useConsortium();
   const [stats, setStats] = React.useState<DashboardStatsWithAdditional | FacilitatorDashboardStatsWithAdditional | AdminDashboardStatsWithAdditional>({
     myRisks: { count: 0, items: [] },
     sharedRisks: { count: 0, items: [] },
@@ -166,6 +166,9 @@ const DashboardStatsGrid = () => {
             const userData = userProfileResponse.data as { consortia?: string[]; user?: { consortia?: string[] } };
             userConsortiaIds = userData.consortia || userData.user?.consortia || [];
           }
+
+          // Narrow to whatever the header's consortium filter has selected
+          userConsortiaIds = userConsortiaIds.filter((id) => effectiveConsortiumIds.includes(id));
 
           // Process Pending Risks (risks requiring review) - filter for facilitator's consortium
           let pendingRisks: any[] = [];
@@ -293,9 +296,14 @@ const DashboardStatsGrid = () => {
             upcomingMeetings = meetingsResponse.data.data.filter((meeting: any) => {
               // Only include scheduled meetings that are in the future
               if (meeting.status !== 'Scheduled') return false;
-              
+
               const meetingDate = new Date(meeting.date);
-              return meetingDate > currentDate;
+              if (!(meetingDate > currentDate)) return false;
+
+              const meetingConsortiumIds = Array.isArray(meeting.consortium)
+                ? meeting.consortium.map((c: any) => getEntityId(c)).filter(Boolean)
+                : [getEntityId(meeting.consortium)].filter(Boolean);
+              return meetingConsortiumIds.some((id: string) => userConsortiaIds.includes(id));
             });
           }
 
@@ -527,24 +535,34 @@ const DashboardStatsGrid = () => {
           ]);
 
           
+          // Narrow to whatever the header's consortium filter has selected
+          const consortiums = Array.isArray(userConsortia) ? userConsortia : [];
+          const activeConsortiumIds = consortiums
+            .map((c: any) => getEntityId(c))
+            .filter(Boolean)
+            .filter((id: string) => effectiveConsortiumIds.includes(id));
+
           // Process My Risks (filter for user's own risks)
           let myRisks: any[] = [];
           if (myRisksResponse.success && myRisksResponse.data?.data) {
-            myRisks = myRisksResponse.data.data.filter((risk: any) => 
-              risk.createdBy?._id === user.id || risk.createdBy === user.id
-            );
+            myRisks = myRisksResponse.data.data.filter((risk: any) => {
+              if (risk.createdBy?._id !== user.id && risk.createdBy !== user.id) return false;
+              const riskConsortiumIds = Array.isArray(risk.consortium)
+                ? risk.consortium.map((c: any) => getEntityId(c)).filter(Boolean)
+                : [];
+              return riskConsortiumIds.length === 0 || riskConsortiumIds.some((id: string) => activeConsortiumIds.includes(id));
+            });
           }
 
           // Process Shared Risks using the same logic as the shared risks page
-          const consortiums = Array.isArray(userConsortia) ? userConsortia : [];
           let sharedRisks: any[] = [];
           if (sharedRisksResponse.success && sharedRisksResponse.data?.data) {
             const approvedRisks = sharedRisksResponse.data.data;
-            
+
             sharedRisks = approvedRisks.filter((risk: any) => {
               // Filter to show only risks from available consortiums (exact same logic as shared risks page)
-              const availableConsortiumIds = consortiums.map((c: any) => getEntityId(c)).filter(Boolean);
-              const hasAvailableConsortium = Array.isArray(risk.consortium) && 
+              const availableConsortiumIds = activeConsortiumIds;
+              const hasAvailableConsortium = Array.isArray(risk.consortium) &&
                 risk.consortium.some((c: any) => {
                   const riskConsortiumId = getEntityId(c);
                   return !!riskConsortiumId && availableConsortiumIds.includes(riskConsortiumId);
@@ -569,8 +587,16 @@ const DashboardStatsGrid = () => {
           let userActionItems: any[] = [];
           if (actionItemsResponse.success && actionItemsResponse.data?.data) {
             userActionItems = actionItemsResponse.data.data.filter((item: any) => {
+              // Narrow to the header's consortium filter first, when the item has any consortium at all
+              const itemConsortiumIds = Array.isArray(item.consortium)
+                ? item.consortium.map((c: any) => getEntityId(c)).filter(Boolean)
+                : [getEntityId(item.consortium)].filter(Boolean);
+              if (itemConsortiumIds.length > 0 && !itemConsortiumIds.some((id: string) => activeConsortiumIds.includes(id))) {
+                return false;
+              }
+
               // Use the same filtering logic as the Action Items page
-              
+
               // Check if user is directly assigned to this action item
               if (item.assignToModel === 'User') {
                 const assignedUserId = typeof item.assignTo === 'object' 
@@ -613,9 +639,14 @@ const DashboardStatsGrid = () => {
             upcomingMeetings = meetingsResponse.data.data.filter((meeting: any) => {
               // Only include scheduled meetings that are in the future
               if (meeting.status !== 'Scheduled') return false;
-              
+
               const meetingDate = new Date(meeting.date);
-              return meetingDate > currentDate;
+              if (!(meetingDate > currentDate)) return false;
+
+              const meetingConsortiumIds = Array.isArray(meeting.consortium)
+                ? meeting.consortium.map((c: any) => getEntityId(c)).filter(Boolean)
+                : [getEntityId(meeting.consortium)].filter(Boolean);
+              return meetingConsortiumIds.some((id: string) => activeConsortiumIds.includes(id));
             });
           }
 
@@ -846,8 +877,10 @@ const DashboardStatsGrid = () => {
           return;
         }
       } else {
-        // For regular users, pass consortium ID if selected, otherwise empty string for all consortiums
-        const consortiumId = selectedConsortium;
+        // For regular users, pass consortium ID if exactly one is selected via the
+        // header filter, otherwise empty string for all consortiums -- this endpoint
+        // only supports a single consortium, unlike the multi-select filter.
+        const consortiumId = effectiveConsortiumIds.length === 1 ? effectiveConsortiumIds[0] : '';
         response = await dashboardService.getDashboardStats(consortiumId, user?.id);
       }
       
@@ -897,7 +930,7 @@ const DashboardStatsGrid = () => {
     } finally {
       setLoading(false);
     }
-  }, [isFacilitator, hasAdminPrivileges, selectedConsortium, user]);
+  }, [isFacilitator, hasAdminPrivileges, effectiveConsortiumIds, user]);
 
   React.useEffect(() => {
     fetchDashboardStats();

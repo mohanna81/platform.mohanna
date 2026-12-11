@@ -1,35 +1,21 @@
 import React from 'react';
-import Dropdown from '../common/Dropdown';
 import InputField from '../common/InputField';
 import { Plus } from 'lucide-react';
 
 interface ActionItemsHeaderProps {
-  consortium: string;
-  onConsortiumChange: (v: string) => void;
   search: string;
   onSearchChange: (v: string) => void;
   onAssignAction?: () => void;
-  consortiumOptions: { value: string; label: string }[];
 }
 
 const ActionItemsHeader: React.FC<ActionItemsHeaderProps> = ({
-  consortium,
-  onConsortiumChange,
   search,
   onSearchChange,
   onAssignAction,
-  consortiumOptions,
 }) => (
   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8 w-full">
     <h1 className="text-4xl font-bold text-[#0b1320]">Action Items</h1>
     <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 items-stretch sm:items-center w-full sm:w-auto">
-      <Dropdown
-        options={consortiumOptions}
-        value={consortium}
-        onChange={onConsortiumChange}
-        size="md"
-        className="min-w-[160px]"
-      />
       <div className="relative w-full sm:w-64">
         <InputField
           placeholder="Search actions..."
@@ -55,4 +41,4 @@ const ActionItemsHeader: React.FC<ActionItemsHeaderProps> = ({
   </div>
 );
 
-export default ActionItemsHeader; 
+export default ActionItemsHeader;

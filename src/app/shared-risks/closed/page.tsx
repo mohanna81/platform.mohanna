@@ -12,10 +12,12 @@ import MeasureLines from '@/components/common/MeasureLines';
 import { risksService, Risk, Consortium } from '@/lib/api/services/risks';
 import { showToast } from '@/lib/utils/toast';
 import { useAuth } from '@/lib/auth/AuthContext';
+import { useConsortium } from '@/lib/context/ConsortiumContext';
 import { exportRisksToExcel, exportSingleRiskToExcel } from '@/lib/utils/exportExcel';
 
 function ClosedRisksContent() {
   const { user } = useAuth();
+  const { effectiveConsortiumIds } = useConsortium();
   const [risks, setRisks] = useState<Risk[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -68,18 +70,28 @@ function ClosedRisksContent() {
   // the organizations that belong to them) — not every closed risk on the
   // platform. Organization Users are likewise scoped to their own org.
   const scopedRisks = useMemo(() => {
+    // Every branch below also respects the header's global consortium filter
+    // on top of its own role-based scoping.
+    const matchesGlobalFilter = (risk: Risk) => {
+      const consortiumIds = (risk.consortium || []).map(c => c._id).filter(Boolean);
+      return consortiumIds.length === 0 || consortiumIds.some(id => effectiveConsortiumIds.includes(id));
+    };
+
     if (user?.role === 'Facilitator') {
       const myConsortiumIds = new Set((user.consortia || []).map(String));
-      if (myConsortiumIds.size === 0) return risks;
-      return risks.filter(risk =>
-        (risk.consortium || []).some(c => myConsortiumIds.has(String(c._id))));
+      return risks.filter(risk => {
+        if (myConsortiumIds.size > 0 && !(risk.consortium || []).some(c => myConsortiumIds.has(String(c._id)))) return false;
+        return matchesGlobalFilter(risk);
+      });
     }
     if (user?.role === 'Organization User' && user.organizationId) {
-      return risks.filter(risk =>
-        (risk.orgRoles || []).some(r => String(r.organization?._id) === String(user.organizationId)));
+      return risks.filter(risk => {
+        const belongsToOrg = (risk.orgRoles || []).some(r => String(r.organization?._id) === String(user.organizationId));
+        return belongsToOrg && matchesGlobalFilter(risk);
+      });
     }
-    return risks;
-  }, [risks, user]);
+    return risks.filter(matchesGlobalFilter);
+  }, [risks, user, effectiveConsortiumIds]);
 
   const filteredRisks = scopedRisks.filter(r =>
     !search || r.title.toLowerCase().includes(search.toLowerCase())

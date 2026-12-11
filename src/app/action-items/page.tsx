@@ -23,6 +23,7 @@ import { fetchConsortiaByRole, Consortium } from '@/lib/api/services/consortia';
 import { fetchOrganizationsByRole, Organization, organizationsService } from '@/lib/api/services/organizations';
 import type { UpdateActionItemRequest } from '@/lib/api/services/actionitems';
 import { userBelongsToConsortium } from '@/lib/utils/multiRole';
+import { useConsortium } from '@/lib/context/ConsortiumContext';
 
 
 function ActionItemsContent() {
@@ -36,6 +37,7 @@ function ActionItemsContent() {
   });
   const [userConsortia, setUserConsortia] = useState<string[]>([]);
   const { user, loading: authLoading } = useAuth();
+  const { effectiveConsortiumIds } = useConsortium();
 
   const isFullyLoaded = !loadingState.actionItems && !loadingState.userConsortia && !loadingState.consortia && !loadingState.organizations;
 
@@ -177,7 +179,9 @@ function ActionItemsContent() {
         
         // Apply client-side filtering for non-admin users
         if (!roleHelpers.hasAdminPrivileges()) {
-          filteredItems = filterActionItemsByUser(filteredItems, user, userConsortia);
+          // Narrow to whatever the header's consortium filter has selected
+          const scopedUserConsortia = userConsortia.filter((id) => effectiveConsortiumIds.includes(id));
+          filteredItems = filterActionItemsByUser(filteredItems, user, scopedUserConsortia);
         }
         
         setActionItems(filteredItems);
@@ -191,7 +195,7 @@ function ActionItemsContent() {
     } finally {
       setLoadingState(prev => ({ ...prev, actionItems: false }));
     }
-  }, [user, userConsortia, updateAtRiskItems, loadingState.userConsortia]);
+  }, [user, userConsortia, updateAtRiskItems, loadingState.userConsortia, effectiveConsortiumIds]);
 
   // Client-side filtering function for action items (memoized)
   const filterActionItemsByUser = useCallback((items: ActionItem[], currentUser: { id?: string; _id?: string; role?: string; organizationId?: string } | null, userConsortiaIds: string[]): ActionItem[] => {
@@ -323,7 +327,6 @@ function ActionItemsContent() {
   }, []);
 
   const [activeTab, setActiveTab] = useState("All Actions");
-  const [consortium, setConsortium] = useState("");
   const [search, setSearch] = useState("");
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [consortiumOptions, setConsortiumOptions] = useState<{ value: string; label: string }[]>([]);
@@ -487,22 +490,14 @@ function ActionItemsContent() {
         }
       })
       .filter((item) => {
-        // Consortium filter
-        if (consortium) {
-          if (Array.isArray(item.consortium)) {
-            return item.consortium.some((c) => (typeof c === 'object' && c !== null ? c._id === consortium : c === consortium));
-          } else if (
-            typeof item.consortium === 'object' &&
-            item.consortium !== null &&
-            '_id' in item.consortium &&
-            typeof (item.consortium as { _id: string })._id === 'string'
-          ) {
-            return (item.consortium as { _id: string })._id === consortium;
-          } else {
-            return item.consortium === consortium;
-          }
-        }
-        return true;
+        // Apply the header's global consortium filter
+        const itemConsortiumIds = Array.isArray(item.consortium)
+          ? item.consortium.map((c) => (typeof c === 'object' && c !== null ? c._id : c)).filter(Boolean)
+          : item.consortium
+            ? [typeof item.consortium === 'object' ? (item.consortium as { _id: string })._id : item.consortium]
+            : [];
+        if (itemConsortiumIds.length === 0) return true;
+        return itemConsortiumIds.some((id) => effectiveConsortiumIds.includes(id as string));
       })
       .filter((item) => {
         // Search filter (title, description, assignedTo)
@@ -515,7 +510,7 @@ function ActionItemsContent() {
           (assignedTo || '').toLowerCase().includes(lower)
         );
       });
-  }, [actionItems, activeTab, consortium, search]);
+  }, [actionItems, activeTab, effectiveConsortiumIds, search]);
 
   const handleAssignAction = () => {
     setShowAssignModal(true);
@@ -763,14 +758,8 @@ function ActionItemsContent() {
     <Layout>
       <div className="space-y-6 p-4 sm:p-8 md:p-12">
         <ActionItemsHeader
-          consortium={consortium}
-          onConsortiumChange={setConsortium}
           search={search}
           onSearchChange={setSearch}
-          consortiumOptions={[
-            { value: '', label: 'All Consortia' },
-            ...consortiumOptions
-          ]}
         />
         {!authLoading && canAssignOrEdit && (
           <div className="mb-4 flex justify-end">

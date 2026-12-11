@@ -4,6 +4,7 @@ import { useAuth } from "../../lib/auth/AuthContext";
 import { User } from "lucide-react";
 import { usePathname } from "next/navigation";
 import NotificationBell from "./NotificationBell";
+import ConsortiumFilterDropdown from "./ConsortiumFilterDropdown";
 import sidebarPages from "./sidebarPages.json";
 import {
   BarChart2,
@@ -148,6 +149,7 @@ const Header: React.FC<HeaderProps> = ({ className = "", onMenuClick, title }) =
             )}
           </div>
         )}
+        <ConsortiumFilterDropdown />
         <NotificationBell />
         {/* User avatar and dropdown */}
         <div className="relative" ref={dropdownRef}>

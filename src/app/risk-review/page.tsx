@@ -9,10 +9,10 @@ import EditRiskModal from '@/components/risk-review/EditRiskModal';
 import ChangeRiskStatusModal from '@/components/risk-review/ChangeRiskStatusModal';
 import RiskCard from '@/components/risk-review/RiskCard';
 import { risksService, Risk as BaseRisk } from '@/lib/api/services/risks';
-import { fetchConsortiaByRole } from '@/lib/api/services/consortia';
 import { fetchOrganizationsByRole, organizationsService } from '@/lib/api/services/organizations';
 import { showToast } from '@/lib/utils/toast';
 import { useAuth } from '@/lib/auth/AuthContext';
+import { useConsortium } from '@/lib/context/ConsortiumContext';
 import { getRoleLevel } from '@/lib/utils/roleHierarchy';
 import RotatingMessageLoader from '@/components/common/RotatingMessageLoader';
 import AccessRestricted from '@/components/risk-review/AccessRestricted';
@@ -26,10 +26,6 @@ interface Risk extends BaseRisk {
   triggerStatus?: string;
 }
 
-const CONSORTIUMS = [
-  { value: '', label: 'All Consortia' },
-  { value: 'health', label: 'Health Consortium' },
-];
 const STATUSES = [
   { value: '', label: 'All' },
   { value: 'operational', label: 'Operational' },
@@ -64,6 +60,7 @@ const STATUS_OPTIONS = [
 
 function RiskReviewContent() {
   const { user } = useAuth();
+  const { effectiveConsortiumIds, isFilterActive, consortiaLoading } = useConsortium();
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -79,7 +76,6 @@ function RiskReviewContent() {
   // highlight it directly instead of leaving the Facilitator to find it.
   const [targetOrgId, setTargetOrgId] = useState<string | null>(null);
   const [targetMeasureIndex, setTargetMeasureIndex] = useState<number | null>(null);
-  const [consortium, setConsortium] = useState(CONSORTIUMS[0].value);
   const [status, setStatus] = useState(STATUSES[0].value);
   const [category, setCategory] = useState(CATEGORIES[0].value);
   const [organization, setOrganization] = useState('');
@@ -99,19 +95,17 @@ function RiskReviewContent() {
     approvedRisks: true,
     rejectedRisks: true,
     closedRisks: true,
-    consortia: true,
     organizations: true,
   });
   const [selectedRiskId, setSelectedRiskId] = useState<string>('');
   const [trackingRefreshKey, setTrackingRefreshKey] = useState(0);
   const [selectedRiskForStatus, setSelectedRiskForStatus] = useState<string>('');
   const [organizations, setOrganizations] = useState<Array<{ value: string; label: string }>>([]);
-  const [consortia, setConsortia] = useState<Array<{ value: string; label: string }>>([]);
   const [organizationNamesCache, setOrganizationNamesCache] = useState<Record<string, string>>({});
   const organizationNamesCacheRef = useRef<Record<string, string>>({});
   const isInitialLoad = useRef(true);
-  
-  const isFullyLoaded = !loadingState.pendingRisks && !loadingState.approvedRisks && !loadingState.rejectedRisks && !loadingState.closedRisks && !loadingState.consortia && !loadingState.organizations;
+
+  const isFullyLoaded = !loadingState.pendingRisks && !loadingState.approvedRisks && !loadingState.rejectedRisks && !loadingState.closedRisks && !loadingState.organizations;
   
   // Check if user has access to risk review (Facilitator level or higher)
   const hasRiskReviewAccess = user && getRoleLevel(user.role) >= 2;
@@ -122,53 +116,18 @@ function RiskReviewContent() {
   // Filter function to apply all filters
   const filterRisks = useCallback((risks: Risk[]) => {
     return risks.filter(risk => {
-      // Admins and Super users can see all risks regardless of consortium/organization restrictions
-      if (isAdminOrSuper) {
-        // Only apply consortium filter if a specific consortium is selected
-        if (consortium && consortium !== '') {
-          const riskConsortiumIds = Array.isArray(risk.consortium) 
-            ? risk.consortium.map(c => typeof c === 'object' ? c._id : c)
-            : [];
-          if (riskConsortiumIds.length === 0) {
-            return false;
-          }
-          if (!riskConsortiumIds.includes(consortium)) {
-            return false;
-          }
+      // Apply the header's global consortium filter (role-scoped set of ids,
+      // narrowed further if the user has checked specific consortia there).
+      // Skip while that set is still loading, so risks aren't hidden briefly.
+      if (!consortiaLoading) {
+        const riskConsortiumIds = Array.isArray(risk.consortium)
+          ? risk.consortium.map(c => typeof c === 'object' ? c._id : c)
+          : [];
+        if (isFilterActive && riskConsortiumIds.length === 0) {
+          return false;
         }
-        // Skip organization filter for Admins and Super users
-      } else {
-        // Regular users (Facilitator, Organization User) - apply consortium restrictions
-        if (consortium && consortium !== '') {
-          // Specific consortium selected - filter by that consortium
-          const riskConsortiumIds = Array.isArray(risk.consortium) 
-            ? risk.consortium.map(c => typeof c === 'object' ? c._id : c)
-            : [];
-          // If risk has no consortium data and we're filtering by a specific consortium, exclude it
-          if (riskConsortiumIds.length === 0) {
-            return false;
-          }
-          if (!riskConsortiumIds.includes(consortium)) {
-            return false;
-          }
-        } else {
-          // "All Consortia" selected - filter to show only risks from available consortia
-          // Only apply if consortia have loaded
-          if (consortia.length > 1) { // > 1 because we always have "All Consortia" option
-            const availableConsortiumIds = consortia
-              .filter(c => c.value !== '') // Exclude the "All Consortia" option
-              .map(c => c.value);
-            const riskConsortiumIds = Array.isArray(risk.consortium) 
-              ? risk.consortium.map(c => typeof c === 'object' ? c._id : c)
-              : [];
-            const hasAvailableConsortium = riskConsortiumIds.some(id => 
-              availableConsortiumIds.includes(id)
-            );
-            if (!hasAvailableConsortium) {
-              return false;
-            }
-          }
-          // If consortia haven't loaded yet, show all risks temporarily
+        if (riskConsortiumIds.length > 0 && !riskConsortiumIds.some(id => effectiveConsortiumIds.includes(id))) {
+          return false;
         }
       }
 
@@ -241,7 +200,7 @@ function RiskReviewContent() {
 
       return true;
     });
-  }, [consortium, category, organization, search, isAdminOrSuper, consortia, lastUpdated]);
+  }, [category, organization, search, isAdminOrSuper, effectiveConsortiumIds, isFilterActive, consortiaLoading, lastUpdated]);
 
   // Apply filters to all risk arrays
   const pendingRisks = useMemo(() => filterRisks(allPendingRisks), [allPendingRisks, filterRisks]);
@@ -249,11 +208,12 @@ function RiskReviewContent() {
   const rejectedRisks = useMemo(() => filterRisks(allRejectedRisks), [allRejectedRisks, filterRisks]);
   const closedRisks = useMemo(() => filterRisks(allClosedRisks), [allClosedRisks, filterRisks]);
 
-  // Fetch organizations and consortia based on user role
+  // Fetch organizations based on user role (consortia now come from the
+  // shared header filter via ConsortiumContext)
   const fetchFilterData = useCallback(async () => {
-    setLoadingState(prev => ({ ...prev, consortia: true, organizations: true }));
+    setLoadingState(prev => ({ ...prev, organizations: true }));
     try {
-      
+
       // Fetch organizations
       const orgsData = await fetchOrganizationsByRole(user);
       const orgOptions = [
@@ -265,24 +225,11 @@ function RiskReviewContent() {
       ];
       setOrganizations(orgOptions);
       setLoadingState(prev => ({ ...prev, organizations: false }));
-
-      // Fetch consortia
-      const consortiaData = await fetchConsortiaByRole(user);
-      const consortiaOptions = [
-        { value: '', label: 'All Consortia' },
-        ...consortiaData.map(consortium => ({
-          value: consortium._id || consortium.id || '',
-          label: consortium.name || 'Unknown Consortium'
-        }))
-      ];
-      setConsortia(consortiaOptions);
-      setLoadingState(prev => ({ ...prev, consortia: false }));
     } catch (error) {
       console.error('Error fetching filter data:', error);
       setOrganizations([{ value: '', label: 'All Organizations' }]);
-      setConsortia([{ value: '', label: 'All Consortia' }]);
       showToast.error('Failed to load filter options');
-      setLoadingState(prev => ({ ...prev, consortia: false, organizations: false }));
+      setLoadingState(prev => ({ ...prev, organizations: false }));
     }
   }, [user, isAdminOrSuper]);
 
@@ -614,7 +561,6 @@ function RiskReviewContent() {
 
         {/* Filters toolbar */}
         <div className="flex flex-wrap items-center gap-2.5 bg-white border border-gray-200 rounded-xl shadow-sm p-3 mb-6 w-full">
-          <Dropdown options={consortia} value={consortium} onChange={setConsortium} size="md" className="w-full sm:w-auto min-w-[160px] bg-white" />
           <Dropdown options={CATEGORIES} value={category} onChange={setCategory} size="md" className="w-full sm:w-auto min-w-[150px] bg-white" />
           <Dropdown options={STATUSES} value={status} onChange={setStatus} size="md" className="w-full sm:w-auto min-w-[110px] bg-white" />
           <Dropdown options={organizations} value={organization} onChange={setOrganization} size="md" className="w-full sm:w-auto min-w-[160px] bg-white" />

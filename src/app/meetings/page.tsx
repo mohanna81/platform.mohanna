@@ -19,9 +19,11 @@ import { fetchConsortiaByRole, Consortium } from '@/lib/api/services/consortia';
 import { fetchOrganizationsByRole, Organization } from '@/lib/api/services/organizations';
 import { normalizeRole } from '@/lib/utils/roleHierarchy';
 import { actionItemsService } from '@/lib/api/services/actionitems';
+import { useConsortium } from '@/lib/context/ConsortiumContext';
 
 function MeetingsContent() {
   const { user } = useAuth();
+  const { effectiveConsortiumIds } = useConsortium();
   const searchParams = useSearchParams();
   const [activeTab, setActiveTab] = useState("Upcoming");
   const [modalOpen, setModalOpen] = useState(false);
@@ -52,18 +54,22 @@ function MeetingsContent() {
   // user.consortia always reflects whichever role is active right now, so
   // this narrows the list down to meetings whose consortium is among the
   // active role's (same fix already applied to the Calendar page). Accounts
-  // with no consortia (e.g. Admin) are left unfiltered.
+  // with no consortia (e.g. Admin) are left unrestricted by this role check --
+  // on top of that, every account is also narrowed by the header's global
+  // consortium filter (effectiveConsortiumIds), which for Admin defaults to
+  // every consortium in the system until they narrow it themselves.
   const scopedMeetings = useMemo(() => {
     const myConsortiumIds = new Set((user?.consortia || []).map(String));
-    if (myConsortiumIds.size === 0) return meetings;
     return meetings.filter((m) => {
       const consortiumIds = (Array.isArray(m.consortium) ? m.consortium : [m.consortium])
         .map((c) => (c && typeof c === 'object' ? (c as { _id?: string; id?: string })._id || (c as { id?: string }).id : c))
         .filter(Boolean)
         .map(String);
-      return consortiumIds.some((id) => myConsortiumIds.has(id));
+      if (myConsortiumIds.size > 0 && !consortiumIds.some((id) => myConsortiumIds.has(id))) return false;
+      if (consortiumIds.length > 0 && !consortiumIds.some((id) => effectiveConsortiumIds.includes(id))) return false;
+      return true;
     });
-  }, [meetings, user?.consortia]);
+  }, [meetings, user?.consortia, effectiveConsortiumIds]);
 
   // Reactive to the URL's search params (unlike reading
   // window.location.search in a mount-only effect), so a notification

@@ -3,7 +3,7 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { risksService, Risk } from '@/lib/api/services/risks';
-import { fetchConsortiaByRole } from '@/lib/api/services/consortia';
+import { useConsortium } from '@/lib/context/ConsortiumContext';
 import MitigationTracker from '@/components/risk-review/MitigationTracker';
 import Dropdown from '@/components/common/Dropdown';
 import { getConsortiumLifecycle } from '@/lib/utils/consortiumLifecycle';
@@ -31,6 +31,7 @@ export default function MyMitigationsTab({
   targetOrgId?: string | null;
 } = {}) {
   const { user } = useAuth();
+  const { effectiveConsortiumIds } = useConsortium();
   const isFacilitator = user?.role === 'Facilitator';
   const isOrgUser = user?.role === 'Organization User';
   const [risks, setRisks] = useState<Risk[]>([]);
@@ -41,8 +42,6 @@ export default function MyMitigationsTab({
   // actually submitted, as opposed to one they were merely later assigned
   // a mitigation role on (same distinction as My Risks' status tabs).
   const [identifiedFilter, setIdentifiedFilter] = useState<'all' | 'mine'>('all');
-  const [myConsortia, setMyConsortia] = useState<{ _id: string; name: string }[]>([]);
-  const [consortiumFilter, setConsortiumFilter] = useState<string>('all');
   const highlightedCardRef = useRef<HTMLDivElement | null>(null);
 
   const touchesOwnOrg = useCallback((risk: Risk) => {
@@ -91,10 +90,11 @@ export default function MyMitigationsTab({
         );
 
         const myConsortiumIds = new Set((user?.consortia || []).map(String));
-        const inMyConsortia = myConsortiumIds.size > 0
-          ? withMeasures.filter(risk =>
-              (risk.consortium || []).some(c => myConsortiumIds.has(String(c._id))))
-          : withMeasures;
+        const inMyConsortia = withMeasures.filter(risk => {
+          const riskConsortiumIds = (risk.consortium || []).map(c => String(c._id));
+          if (myConsortiumIds.size > 0 && !riskConsortiumIds.some(id => myConsortiumIds.has(id))) return false;
+          return riskConsortiumIds.length === 0 || riskConsortiumIds.some(id => effectiveConsortiumIds.includes(id));
+        });
 
         const orgId = user?.organizationId;
         const sorted = orgId
@@ -133,19 +133,9 @@ export default function MyMitigationsTab({
     } finally {
       setLoading(false);
     }
-  }, [user?.organizationId, user?.consortia, isFacilitator, touchesOwnOrg]);
+  }, [user?.organizationId, user?.consortia, isFacilitator, touchesOwnOrg, effectiveConsortiumIds]);
 
   useEffect(() => { fetchApprovedRisks(); }, [fetchApprovedRisks]);
-
-  // Facilitators/Organization Users assigned to more than one consortium
-  // get an extra dropdown to narrow the list down to a single consortium
-  // instead of seeing all of theirs combined.
-  useEffect(() => {
-    if ((!isFacilitator && !isOrgUser) || !user) return;
-    fetchConsortiaByRole(user)
-      .then(list => setMyConsortia(list.map(c => ({ _id: c._id, name: c.name }))))
-      .catch(err => console.error('[MyMitigationsTab] fetch consortia failed:', err));
-  }, [isFacilitator, isOrgUser, user]);
 
   // TEMP DEBUG — remove after diagnosing the "My Organization" filter bug
   useEffect(() => {
@@ -166,18 +156,17 @@ export default function MyMitigationsTab({
   // Facilitators can narrow the (consortium-wide) list down to just the
   // organization they belong to; Organization Users can narrow down to
   // just the risks their own org identified/submitted, as opposed to ones
-  // they were merely assigned a mitigation role on. Both Facilitators and
-  // Organization Users can narrow down to a single consortium when they
-  // belong to more than one.
+  // they were merely assigned a mitigation role on. Both also respect the
+  // header's global consortium filter.
   const displayedRisks = useMemo(() => {
-    let result = risks;
-    if ((isFacilitator || isOrgUser) && consortiumFilter !== 'all') {
-      result = result.filter(risk => (risk.consortium || []).some(c => String(c._id) === consortiumFilter));
-    }
+    let result = risks.filter(risk => {
+      const consortiumIds = (risk.consortium || []).map(c => String(c._id)).filter(Boolean);
+      return consortiumIds.length === 0 || consortiumIds.some(id => effectiveConsortiumIds.includes(id));
+    });
     if (isFacilitator && orgFilter === 'mine') result = result.filter(touchesOwnOrg);
     if (isOrgUser && identifiedFilter === 'mine') result = result.filter(identifiedByOwnOrg);
     return result;
-  }, [risks, isFacilitator, isOrgUser, orgFilter, identifiedFilter, consortiumFilter, touchesOwnOrg, identifiedByOwnOrg]);
+  }, [risks, isFacilitator, isOrgUser, orgFilter, identifiedFilter, effectiveConsortiumIds, touchesOwnOrg, identifiedByOwnOrg]);
 
   // Auto-expand and scroll to the risk referenced by a notification deep link
   useEffect(() => {
@@ -237,20 +226,7 @@ export default function MyMitigationsTab({
     />
   );
 
-  const consortiumFilterDropdown = (isFacilitator || isOrgUser) && myConsortia.length > 1 && (
-    <Dropdown
-      options={[
-        { value: 'all', label: 'All Consortiums' },
-        ...myConsortia.map(c => ({ value: c._id, label: c.name })),
-      ]}
-      value={consortiumFilter}
-      onChange={value => setConsortiumFilter(value)}
-      size="sm"
-      className="w-full min-w-0 sm:w-auto sm:min-w-[180px] sm:max-w-[220px] bg-white"
-    />
-  );
-
-  const hasFilters = !!(orgFilterDropdown || identifiedFilterDropdown || consortiumFilterDropdown);
+  const hasFilters = !!(orgFilterDropdown || identifiedFilterDropdown);
   const filterRow = hasFilters && (
     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       {risks.length > 0 && (
@@ -262,7 +238,6 @@ export default function MyMitigationsTab({
         </p>
       )}
       <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto sm:ml-auto">
-        {consortiumFilterDropdown}
         {identifiedFilterDropdown}
         {orgFilterDropdown}
       </div>
