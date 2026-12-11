@@ -14,6 +14,7 @@ import { Organization, organizationsService } from '@/lib/api/services/organizat
 import { useAuth } from '@/lib/auth/AuthContext';
 import { showToast } from '@/lib/utils/toast';
 import { mitigationTrackingService, TrackingStatus, MitigationTracking } from '@/lib/api/services/mitigationTracking';
+import { getConsortiumLifecycle } from '@/lib/utils/consortiumLifecycle';
 
 export interface EditRiskFormData {
   title: string;
@@ -115,6 +116,10 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
   const [ownerOrganizationIds, setOwnerOrganizationIds] = useState<string[]>([]);
   const [trackingData, setTrackingData] = useState<MitigationTracking[]>([]);
   const [savingTracking, setSavingTracking] = useState(false);
+  // Whether this risk's consortium is still inside its 30-day grace period
+  // (or Active) -- once past it, mitigation status becomes read-only for
+  // everyone but an Admin, same as the backend enforces.
+  const [consortiumWritable, setConsortiumWritable] = useState(true);
   const hasFetchedData = useRef(false);
   const rawConsortiaCache = useRef<Consortium[]>([]);
   const isInitialConsortiumSet = useRef(false);
@@ -349,6 +354,9 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
       if (response.data?.success && response.data?.data) {
         const risk = response.data.data as ExtendedRisk;
         const consortiumIds = risk.consortium ? risk.consortium.map(c => c._id || '').filter(Boolean) : [];
+        const firstConsortium = (risk.consortium || [])[0] as unknown as { status?: string; closedAt?: string | null } | undefined;
+        const isAdminRole = user?.role === 'Admin' || user?.role === 'Super_user';
+        setConsortiumWritable(isAdminRole || !getConsortiumLifecycle(firstConsortium || {}).isExpired);
 
         const orgs = consortiumIds.length > 0
           ? await fetchConsortiumOrganizations(consortiumIds)
@@ -836,10 +844,16 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
             <div className="flex items-center justify-between border-b border-gray-200 pb-2">
               <h3 className="text-lg font-semibold text-gray-900">Organization Roles</h3>
               {riskStatus === 'Approved' && (
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                  Tracking enabled
-                </span>
+                consortiumWritable ? (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    Tracking enabled
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 bg-gray-100 border border-gray-200 px-2.5 py-1 rounded-full">
+                    This consortium closed over 30 days ago and is now read-only
+                  </span>
+                )
               )}
             </div>
             <p className="text-sm text-gray-600 mb-4">
@@ -910,7 +924,7 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
                               a fixed next step, since any status can be
                               picked directly. */}
                           {riskStatus === 'Approved' && (
-                            canUpdateOrgRole(role.orgId) ? (
+                            canUpdateOrgRole(role.orgId) && consortiumWritable ? (
                               <div className="flex items-center gap-2 flex-wrap pl-7">
                                 <span className="text-xs text-gray-400">Update:</span>
                                 {STATUS_OPTIONS.map(opt => (

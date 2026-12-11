@@ -6,6 +6,7 @@ import { risksService, Risk } from '@/lib/api/services/risks';
 import { fetchConsortiaByRole } from '@/lib/api/services/consortia';
 import MitigationTracker from '@/components/risk-review/MitigationTracker';
 import Dropdown from '@/components/common/Dropdown';
+import { getConsortiumLifecycle } from '@/lib/utils/consortiumLifecycle';
 
 const ORG_FILTER_OPTIONS = [
   { value: 'all', label: 'All Organizations' },
@@ -308,6 +309,9 @@ export default function MyMitigationsTab({
         const isExpanded = expandedRisk === risk._id;
         const isTarget = targetRiskId === risk._id;
         const consortiumId = getConsortiumId(risk);
+        const consortiumObj = (risk.consortium || [])[0] as unknown as { status?: string; closedAt?: string | null } | undefined;
+        const isAdminRole = user?.role === 'Admin' || user?.role === 'Super_user';
+        const consortiumWritable = isAdminRole || !getConsortiumLifecycle(consortiumObj || {}).isExpired;
         const orgRoles = (risk.orgRoles || []) as unknown as Array<{
           organization: { _id: string; name: string };
           role?: string;
@@ -372,6 +376,7 @@ export default function MyMitigationsTab({
                   organizationId={isFacilitator ? undefined : user?.organizationId}
                   consortiumId={consortiumId}
                   canUpdate={true}
+                  consortiumWritable={consortiumWritable}
                   isFacilitator={isFacilitator}
                   highlightMeasureIndex={isTarget ? targetMeasure ?? null : null}
                   highlightOrgId={isTarget ? targetOrgId ?? null : null}

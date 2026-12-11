@@ -6,6 +6,7 @@ import MitigationTracker from '@/components/risk-review/MitigationTracker';
 import RiskAuditModal from '@/components/common/RiskAuditModal';
 import MeasureLines from '@/components/common/MeasureLines';
 import { useAuth } from '@/lib/auth/AuthContext';
+import { getConsortiumLifecycle } from '@/lib/utils/consortiumLifecycle';
 
 // Extended Risk type to include additional fields
 interface Risk {
@@ -138,6 +139,7 @@ export default function RiskCard({
     ? risk.consortium.map((c: any) => (typeof c === 'object' ? c._id : c)).filter(Boolean)
     : [];
   const firstConsortiumId: string | undefined = riskConsortiumIds[0];
+  const firstConsortium = Array.isArray(risk.consortium) ? (risk.consortium as unknown as Array<{ status?: string; closedAt?: string | null }>)[0] : undefined;
 
   // Derive organization IDs from risk — orgs are stored in orgRoles, not a top-level organization field
   const riskOrgIds: string[] = Array.isArray(risk.orgRoles)
@@ -156,8 +158,13 @@ export default function RiskCard({
   const userInRiskConsortium = userConsortiaStrings.some(cId => riskConsortiumIdStrings.includes(cId));
   const orgUserCanEdit = isOrgUser && !!user?.organizationId && userInRiskConsortium;
 
+  // Admins bypass the grace-period write lock entirely, same as the backend
+  // -- everyone else loses update access once the consortium is past its
+  // 30-day grace period.
+  const consortiumWritable = isAdminRole || !getConsortiumLifecycle(firstConsortium || {}).isExpired;
+
   // Facilitators and admins can always update — no restrictions
-  const canUpdateTracking = orgUserCanEdit || isFacilitator || isAdminRole;
+  const canUpdateTracking = (orgUserCanEdit || isFacilitator || isAdminRole) && consortiumWritable;
 
   // Show tracking for approved risks only — all roles can view, org users can
   // update. A risk can carry only org-specific measures (orgRoles[].measures[])
@@ -477,6 +484,7 @@ export default function RiskCard({
                   organizationId={user?.organizationId}
                   consortiumId={firstConsortiumId}
                   canUpdate={canUpdateTracking}
+                  consortiumWritable={consortiumWritable}
                   isFacilitator={isFacilitator || isAdminRole}
                   refreshSignal={trackingRefreshKey}
                 />

@@ -19,6 +19,12 @@ interface MitigationTrackerProps {
   organizationId?: string;
   consortiumId?: string;
   canUpdate?: boolean;
+  // Whether this risk's consortium is still inside its 30-day post-close
+  // grace period (or Active) -- when false, update controls are hidden
+  // entirely regardless of `canUpdate`, since the backend would reject the
+  // write anyway. Defaults to true so existing callers that don't pass it
+  // keep their current behavior.
+  consortiumWritable?: boolean;
   isFacilitator?: boolean;
   highlightMeasureIndex?: number | null;
   // Which organization highlightMeasureIndex belongs to -- the Facilitator
@@ -45,6 +51,7 @@ const MitigationTracker: React.FC<MitigationTrackerProps> = ({
   organizationId,
   consortiumId,
   canUpdate = false,
+  consortiumWritable = true,
   isFacilitator = false,
   highlightMeasureIndex = null,
   highlightOrgId = null,
@@ -94,43 +101,44 @@ const MitigationTracker: React.FC<MitigationTrackerProps> = ({
     return entry?.status ?? 'Not Started';
   };
 
+  // apiClient never throws on a non-2xx response (it resolves with
+  // { success: false, error }), so awaiting upsertTracking alone can't tell
+  // a rejected write from an accepted one -- this was showing "status
+  // updated" even when the backend rejected it (e.g. a closed, read-only
+  // consortium) and nothing had actually changed. Check the response itself.
   const handleStatusChange = async (status: TrackingStatus, measureIndex = 0) => {
     const orgId = organizationId || user?.organizationId;
     if (!orgId) { showToast.error('Organization information is missing.'); return; }
     if (!consortiumId) { showToast.error('Consortium information is missing.'); return; }
     setSaving(true);
-    let success = false;
     try {
-      await mitigationTrackingService.upsertTracking({ riskId, organizationId: orgId, consortiumId, measureIndex, status });
-      showToast.success(`Measure status updated to "${status}"`);
-      success = true;
-    } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      showToast.error(msg || 'Failed to update status.');
+      const res = await mitigationTrackingService.upsertTracking({ riskId, organizationId: orgId, consortiumId, measureIndex, status });
+      if (res.success) {
+        showToast.success(`Measure status updated to "${status}"`);
+        await fetchTracking();
+      } else {
+        showToast.error(res.error || 'Failed to update status.');
+      }
     } finally {
       setSaving(false);
     }
-    if (success) await fetchTracking();
   };
 
   const handleStatusChangeForOrg = async (status: TrackingStatus, orgId: string, measureIndex = 0, resolvedConsortiumId?: string) => {
     if (!orgId) { showToast.error('Organization information is missing.'); return; }
     const cId = resolvedConsortiumId || consortiumId || '';
     setSaving(true);
-    let success = false;
     try {
-      await mitigationTrackingService.upsertTracking({ riskId, organizationId: orgId, consortiumId: cId, measureIndex, status });
-      showToast.success(`Measure status updated to "${status}"`);
-      success = true;
-    } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      showToast.error(msg || 'Failed to update status.');
+      const res = await mitigationTrackingService.upsertTracking({ riskId, organizationId: orgId, consortiumId: cId, measureIndex, status });
+      if (res.success) {
+        showToast.success(`Measure status updated to "${status}"`);
+        const refreshed = await mitigationTrackingService.getTrackingByRisk(riskId);
+        setTrackingData(refreshed.data?.data ?? []);
+      } else {
+        showToast.error(res.error || 'Failed to update status.');
+      }
     } finally {
       setSaving(false);
-    }
-    if (success) {
-      const refreshed = await mitigationTrackingService.getTrackingByRisk(riskId);
-      setTrackingData(refreshed.data?.data ?? []);
     }
   };
 
@@ -177,6 +185,16 @@ const MitigationTracker: React.FC<MitigationTrackerProps> = ({
         }
       </div>
 
+      {/* Closed + past grace period -- update controls below are hidden */}
+      {!consortiumWritable && (
+        <div className="px-5 py-2.5 border-b border-gray-100 bg-gray-50 text-xs text-gray-500 flex items-center gap-1.5">
+          <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+          This consortium closed over 30 days ago and is now read-only. Ask an Admin to reopen it.
+        </div>
+      )}
+
       {/* Mitigation measure text */}
       {mitigationMeasures?.trim() && (
         <div className="px-5 py-3 border-b border-gray-100 bg-green-50/40">
@@ -195,7 +213,7 @@ const MitigationTracker: React.FC<MitigationTrackerProps> = ({
                 index={i}
                 measureText={measure}
                 status={getStatusForOrgMeasure(myOrgRole.organization._id, i)}
-                canUpdate={canUpdate}
+                canUpdate={canUpdate && consortiumWritable}
                 saving={saving}
                 onStatusChange={(s) => handleStatusChange(s, i)}
                 highlighted={highlightMeasureIndex === i}
@@ -233,7 +251,7 @@ const MitigationTracker: React.FC<MitigationTrackerProps> = ({
                       index={i}
                       measureText={measure}
                       status={getStatusForOrgMeasure(orgId, i)}
-                      canUpdate={true}
+                      canUpdate={consortiumWritable}
                       saving={saving}
                       onStatusChange={(s) => handleStatusChangeForOrg(s, orgId, i, resolvedCId)}
                       highlighted={highlightOrgId === orgId && highlightMeasureIndex === i}
