@@ -44,7 +44,8 @@ const RiskCard: React.FC<{
   isOwned?: boolean;
   isTarget?: boolean;
   onToggleTrigger?: (riskId: string, isCurrentlyTriggered: boolean) => void;
-}> = ({ risk, onViewDetails, onEdit, userRole, isOwned, isTarget, onToggleTrigger }) => {
+  canViewAudit?: boolean;
+}> = ({ risk, onViewDetails, onEdit, userRole, isOwned, isTarget, onToggleTrigger, canViewAudit = true }) => {
   const [auditOpen, setAuditOpen] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
   const styles = statusStyle[risk.status] || statusStyle.Draft;
@@ -171,16 +172,18 @@ const RiskCard: React.FC<{
 
         {/* ── Card footer ── */}
         <div className="px-6 py-3 bg-gray-50 border-t border-gray-100 flex items-center justify-end gap-2">
-          <button
-            title="View audit trail"
-            onClick={() => setAuditOpen(true)}
-            className="p-1.5 rounded-lg text-gray-400 hover:text-[#2a9d8f] hover:bg-teal-50 transition cursor-pointer"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-            </svg>
-          </button>
+          {canViewAudit && (
+            <button
+              title="View audit trail"
+              onClick={() => setAuditOpen(true)}
+              className="p-1.5 rounded-lg text-gray-400 hover:text-[#2a9d8f] hover:bg-teal-50 transition cursor-pointer"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+              </svg>
+            </button>
+          )}
           <button
             className="border border-gray-200 bg-white rounded-lg px-4 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-100 transition cursor-pointer"
             onClick={onViewDetails}
@@ -463,6 +466,7 @@ const MyRisksList = ({ statusFilter, refreshKey, targetRiskId, initialOwnedFilte
             onEdit={() => handleEditRisk(risk)}
             userRole={user?.role}
             isOwned={isOwnedByUser(risk)}
+            canViewAudit={!isOrgUser || isMyOrgRisk(risk) || risk.status === 'Approved'}
             isTarget={!!targetRiskId && targetRiskId === risk._id}
             onToggleTrigger={handleToggleTrigger}
           />
