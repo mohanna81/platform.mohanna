@@ -1,0 +1,99 @@
+import React, { useState } from 'react';
+import Modal from '@/components/common/Modal';
+import Button from '@/components/common/Button';
+import { ReportModel, REPORT_ENTITY_LABELS } from '@/lib/reports/types';
+import { exportReportToExcel, exportReportToCsv } from '@/lib/reports/exporters';
+import { exportReportToPdf } from '@/lib/reports/exportToPdf';
+import { showToast } from '@/lib/utils/toast';
+
+interface ReportPreviewModalProps<T> {
+  isOpen: boolean;
+  onClose: () => void;
+  model: ReportModel<T> | null;
+}
+
+export default function ReportPreviewModal<T>({ isOpen, onClose, model }: ReportPreviewModalProps<T>) {
+  const [downloading, setDownloading] = useState<'pdf' | 'excel' | 'csv' | null>(null);
+
+  if (!model) return null;
+  const label = REPORT_ENTITY_LABELS[model.type];
+
+  const handleDownload = async (format: 'pdf' | 'excel' | 'csv') => {
+    setDownloading(format);
+    try {
+      if (format === 'pdf') await exportReportToPdf(model);
+      else if (format === 'excel') exportReportToExcel(model);
+      else exportReportToCsv(model);
+    } catch (error) {
+      console.error(`Error exporting ${format} report:`, error);
+      showToast.error(`Failed to generate the ${format.toUpperCase()} file`);
+    } finally {
+      setDownloading(null);
+    }
+  };
+
+  return (
+    <Modal isOpen={isOpen} onClose={onClose} title={`${model.isCombined ? label.plural : label.singular} Report`} size="2xl">
+      <div className="space-y-4">
+        <div className="rounded-xl border border-[#2a9d8f]/30 bg-[#F5FAF9] p-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-base font-semibold text-[#0b1320]">
+                {model.items.length} {model.items.length === 1 ? label.singular : label.plural}
+              </p>
+              <p className="text-xs text-gray-500 mt-0.5">
+                Generated {model.generatedAt.toLocaleString()} by {model.generatedBy}
+              </p>
+            </div>
+          </div>
+          {model.filtersSummary.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {model.filtersSummary.map((filter) => (
+                <span key={filter} className="text-xs bg-white border border-gray-200 rounded-full px-2.5 py-1 text-gray-600">
+                  {filter}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="border border-gray-200 rounded-xl overflow-hidden max-h-[320px] overflow-y-auto">
+          <table className="min-w-full text-sm">
+            <thead className="bg-gray-50 sticky top-0">
+              <tr>
+                {model.columns.map((column) => (
+                  <th key={column.key} className="px-3 py-2 text-left font-semibold text-gray-700 whitespace-nowrap">
+                    {column.label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {model.items.map((item, index) => (
+                <tr key={index} className="border-t border-gray-100">
+                  {model.columns.map((column) => (
+                    <td key={column.key} className="px-3 py-2 text-gray-700 max-w-[220px] truncate" title={column.value(item)}>
+                      {column.value(item) || '—'}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-2 justify-end pt-2 border-t border-gray-100">
+          <Button variant="outline" loading={downloading === 'csv'} disabled={!!downloading} onClick={() => handleDownload('csv')}>
+            Download CSV
+          </Button>
+          <Button variant="outline" loading={downloading === 'excel'} disabled={!!downloading} onClick={() => handleDownload('excel')}>
+            Download Excel
+          </Button>
+          <Button variant="primary" loading={downloading === 'pdf'} disabled={!!downloading} onClick={() => handleDownload('pdf')}>
+            Download PDF
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}

@@ -13,6 +13,7 @@
     "section": "Facilitator",
     "pages": [
       { "name": "Risk Review", "icon": "book-open", "path": "/risk-review" },
+      { "name": "Reports", "icon": "file-text", "path": "/reports", "roles": ["Facilitator"] },
       { "name": "Consortium Management", "icon": "folder", "path": "/consortium-management", "roles": ["Super_user", "Admin"] }
     ]
   },

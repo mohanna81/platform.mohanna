@@ -18,6 +18,7 @@ import {
   CheckSquare,
   Bookmark,
   Settings,
+  FileText,
   X as CloseIcon
 } from "lucide-react";
 import Image from "next/image";
@@ -48,6 +49,7 @@ const iconMap: { [key: string]: (color: string) => JSX.Element } = {
   "check-square": (color: string) => <CheckSquare className="w-5 h-5" style={{ stroke: color }} />,
   "bookmarks": (color: string) => <Bookmark className="w-5 h-5" style={{ stroke: color }} />,
   "settings": (color: string) => <Settings className="w-5 h-5" style={{ stroke: color }} />,
+  "file-text": (color: string) => <FileText className="w-5 h-5" style={{ stroke: color }} />,
 };
 
 interface SidebarProps {
