@@ -7,6 +7,7 @@ import Button from '@/components/common/Button';
 import RotatingMessageLoader from '@/components/common/RotatingMessageLoader';
 import ReportResultsTable from './ReportResultsTable';
 import ReportPreviewModal from './ReportPreviewModal';
+import ConsortiumReportPreviewModal from './ConsortiumReportPreviewModal';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { useConsortium } from '@/lib/context/ConsortiumContext';
 import { showToast } from '@/lib/utils/toast';
@@ -18,11 +19,15 @@ import { fetchFacilitatorRisks, riskHighPriority } from '@/lib/reports/riskData'
 import { fetchFacilitatorActionItems, isActionItemOverdue } from '@/lib/reports/actionItemData';
 import { fetchFacilitatorMeetings } from '@/lib/reports/meetingData';
 import { RISK_COLUMNS, ACTION_ITEM_COLUMNS, MEETING_COLUMNS } from '@/lib/reports/columns';
+import { buildConsortiumReportModel, ConsortiumReportModel } from '@/lib/reports/consortiumReport';
 
-const TYPE_OPTIONS: { value: ReportEntityType; label: string }[] = [
+type Tab = ReportEntityType | 'consortium';
+
+const TAB_OPTIONS: { value: Tab; label: string }[] = [
   { value: 'risk', label: 'Risks' },
   { value: 'actionItem', label: 'Action Items' },
   { value: 'meeting', label: 'Meetings' },
+  { value: 'consortium', label: 'Consortium' },
 ];
 
 const RISK_STATUS_OPTIONS = [
@@ -67,10 +72,24 @@ const MEETING_TYPE_OPTIONS = [
 
 export default function ReportsPageContent() {
   const { user } = useAuth();
-  const { effectiveConsortiumIds, isFilterActive, consortiaLoading } = useConsortium();
+  const { effectiveConsortiumIds, allConsortia, isFilterActive, consortiaLoading } = useConsortium();
 
-  const [activeType, setActiveType] = useState<ReportEntityType>('risk');
+  const [activeTab, setActiveTab] = useState<Tab>('risk');
   const [loading, setLoading] = useState(true);
+
+  const [selectedConsortiumId, setSelectedConsortiumId] = useState('');
+  const [consortiumPreviewModel, setConsortiumPreviewModel] = useState<ConsortiumReportModel | null>(null);
+  const [consortiumPreviewOpen, setConsortiumPreviewOpen] = useState(false);
+
+  const consortiumOptions = useMemo(
+    () => [
+      { value: '', label: 'Select a consortium...' },
+      ...allConsortia
+        .filter((c) => effectiveConsortiumIds.includes(c._id))
+        .map((c) => ({ value: c._id, label: c.name })),
+    ],
+    [allConsortia, effectiveConsortiumIds]
+  );
 
   const [risks, setRisks] = useState<Risk[]>([]);
   const [actionItems, setActionItems] = useState<ActionItem[]>([]);
@@ -118,8 +137,8 @@ export default function ReportsPageContent() {
     loadData();
   }, [loadData]);
 
-  const handleTypeChange = (type: ReportEntityType) => {
-    setActiveType(type);
+  const handleTabChange = (tab: Tab) => {
+    setActiveTab(tab);
     setSearch('');
     setRiskStatus('');
     setRiskCategory('');
@@ -131,6 +150,7 @@ export default function ReportsPageContent() {
     setDateFrom('');
     setDateTo('');
     setSelectedIds(new Set());
+    setSelectedConsortiumId('');
   };
 
   // Inclusive on both ends -- a "to" date of 2026-01-10 includes records
@@ -192,30 +212,32 @@ export default function ReportsPageContent() {
     if (isFilterActive) summary.push('Consortium filter applied');
     if (search.trim()) summary.push(`Search: "${search.trim()}"`);
     if (dateFrom || dateTo) {
-      const dateLabel = activeType === 'risk' ? 'Created' : activeType === 'actionItem' ? 'Implementation date' : 'Date';
+      const dateLabel = activeTab === 'risk' ? 'Created' : activeTab === 'actionItem' ? 'Implementation date' : activeTab === 'meeting' ? 'Date' : 'Date';
       summary.push(`${dateLabel}: ${dateFrom || '…'} to ${dateTo || '…'}`);
     }
-    if (activeType === 'risk') {
+    if (activeTab === 'risk') {
       if (riskStatus) summary.push(`Status: ${riskStatus}`);
       if (riskCategory) summary.push(`Category: ${riskCategory}`);
       if (highPriorityOnly) summary.push('High priority only');
-    } else if (activeType === 'actionItem') {
+    } else if (activeTab === 'actionItem') {
       if (actionItemStatus) summary.push(`Status: ${actionItemStatus}`);
       if (overdueOnly) summary.push('Overdue only');
-    } else {
+    } else if (activeTab === 'meeting') {
       if (meetingStatus) summary.push(`Status: ${meetingStatus}`);
       if (meetingType) summary.push(`Type: ${meetingType}`);
     }
     return summary;
-  }, [activeType, isFilterActive, search, dateFrom, dateTo, riskStatus, riskCategory, highPriorityOnly, actionItemStatus, overdueOnly, meetingStatus, meetingType]);
+  }, [activeTab, isFilterActive, search, dateFrom, dateTo, riskStatus, riskCategory, highPriorityOnly, actionItemStatus, overdueOnly, meetingStatus, meetingType]);
 
   type ActiveItem = Risk | ActionItem | Meeting;
   const { items, columns, getId }: { items: ActiveItem[]; columns: ReportColumn<ActiveItem>[]; getId: (item: ActiveItem) => string } =
-    activeType === 'risk'
+    activeTab === 'risk'
       ? { items: filteredRisks, columns: RISK_COLUMNS as unknown as ReportColumn<ActiveItem>[], getId: (item) => (item as Risk)._id }
-      : activeType === 'actionItem'
+      : activeTab === 'actionItem'
       ? { items: filteredActionItems, columns: ACTION_ITEM_COLUMNS as unknown as ReportColumn<ActiveItem>[], getId: (item) => (item as ActionItem)._id }
-      : { items: filteredMeetings, columns: MEETING_COLUMNS as unknown as ReportColumn<ActiveItem>[], getId: (item) => (item as Meeting)._id };
+      : activeTab === 'meeting'
+      ? { items: filteredMeetings, columns: MEETING_COLUMNS as unknown as ReportColumn<ActiveItem>[], getId: (item) => (item as Meeting)._id }
+      : { items: [] as ActiveItem[], columns: [] as ReportColumn<ActiveItem>[], getId: () => '' };
 
   const handleToggle = (id: string) => {
     setSelectedIds((prev) => {
@@ -230,13 +252,14 @@ export default function ReportsPageContent() {
   const handleClearSelection = () => setSelectedIds(new Set());
 
   const handleGenerateReport = () => {
+    if (activeTab === 'consortium') return;
     const selectedItems = items.filter((item) => selectedIds.has(getId(item)));
     if (selectedItems.length === 0) {
       showToast.error('Select at least one record to generate a report');
       return;
     }
     const model: ReportModel<ActiveItem> = {
-      type: activeType,
+      type: activeTab,
       filtersSummary,
       items: selectedItems,
       columns,
@@ -246,6 +269,25 @@ export default function ReportsPageContent() {
     };
     setPreviewModel(model);
     setPreviewOpen(true);
+  };
+
+  const handleGenerateConsortiumReport = () => {
+    if (!selectedConsortiumId) {
+      showToast.error('Select a consortium first');
+      return;
+    }
+    const consortium = allConsortia.find((c) => c._id === selectedConsortiumId);
+    const model = buildConsortiumReportModel({
+      consortiumId: selectedConsortiumId,
+      consortiumName: consortium?.name || 'Consortium',
+      allRisks: filteredRisks,
+      allActionItems: filteredActionItems,
+      allMeetings: filteredMeetings,
+      filtersSummary,
+      generatedBy: user?.name || 'Unknown',
+    });
+    setConsortiumPreviewModel(model);
+    setConsortiumPreviewOpen(true);
   };
 
   return (
@@ -258,16 +300,16 @@ export default function ReportsPageContent() {
           </p>
         </div>
 
-        {/* Type selector */}
+        {/* Tab selector */}
         <div className="w-full overflow-x-auto mb-6">
           <div className="flex flex-nowrap gap-2 rounded-lg bg-gray-100 p-1 w-fit">
-            {TYPE_OPTIONS.map((option) => (
+            {TAB_OPTIONS.map((option) => (
               <button
                 key={option.value}
                 type="button"
-                onClick={() => handleTypeChange(option.value)}
+                onClick={() => handleTabChange(option.value)}
                 className={`px-4 py-2 rounded-full font-medium text-sm sm:text-base transition-colors duration-150 focus:outline-none whitespace-nowrap ${
-                  activeType === option.value
+                  activeTab === option.value
                     ? 'bg-white text-[#0b1320] shadow border border-gray-200'
                     : 'text-[#7b849b] hover:bg-white'
                 }`}
@@ -278,72 +320,113 @@ export default function ReportsPageContent() {
           </div>
         </div>
 
-        {/* Filters toolbar */}
-        <div className="flex flex-wrap items-center gap-2.5 bg-white border border-gray-200 rounded-xl shadow-sm p-3 mb-6 w-full">
-          {activeType === 'risk' && (
-            <>
-              <Dropdown options={RISK_STATUS_OPTIONS} value={riskStatus} onChange={setRiskStatus} size="md" className="w-full sm:w-auto min-w-[150px] bg-white" />
-              <Dropdown options={RISK_CATEGORY_OPTIONS} value={riskCategory} onChange={setRiskCategory} size="md" className="w-full sm:w-auto min-w-[160px] bg-white" />
-              <label className="flex items-center gap-2 text-sm text-gray-600 px-2">
-                <input type="checkbox" checked={highPriorityOnly} onChange={(e) => setHighPriorityOnly(e.target.checked)} />
-                High priority only
-              </label>
-            </>
-          )}
-          {activeType === 'actionItem' && (
-            <>
-              <Dropdown options={ACTION_ITEM_STATUS_OPTIONS} value={actionItemStatus} onChange={setActionItemStatus} size="md" className="w-full sm:w-auto min-w-[150px] bg-white" />
-              <label className="flex items-center gap-2 text-sm text-gray-600 px-2">
-                <input type="checkbox" checked={overdueOnly} onChange={(e) => setOverdueOnly(e.target.checked)} />
-                Overdue only
-              </label>
-            </>
-          )}
-          {activeType === 'meeting' && (
-            <>
-              <Dropdown options={MEETING_STATUS_OPTIONS} value={meetingStatus} onChange={setMeetingStatus} size="md" className="w-full sm:w-auto min-w-[150px] bg-white" />
-              <Dropdown options={MEETING_TYPE_OPTIONS} value={meetingType} onChange={setMeetingType} size="md" className="w-full sm:w-auto min-w-[150px] bg-white" />
-            </>
-          )}
-          <div className="flex items-center gap-1.5">
-            <span className="text-sm text-gray-500 whitespace-nowrap">
-              {activeType === 'risk' ? 'Created' : activeType === 'actionItem' ? 'Implementation date' : 'Meeting date'}:
-            </span>
-            <InputField type="date" value={dateFrom} onChange={setDateFrom} size="md" className="bg-white" />
-            <span className="text-sm text-gray-400">to</span>
-            <InputField type="date" value={dateTo} onChange={setDateTo} size="md" className="bg-white" />
-          </div>
-          <div className="relative flex-1 min-w-[200px] w-full sm:w-auto">
-            <InputField placeholder={`Search ${REPORT_ENTITY_LABELS[activeType].plural.toLowerCase()}...`} value={search} onChange={setSearch} size="md" className="w-full bg-white" />
-          </div>
-        </div>
-
-        {loading ? (
-          <RotatingMessageLoader
-            title="Loading Report Data"
-            messages={['Gathering your risks, action items, and meetings…', 'Applying your consortium filter…']}
-          />
-        ) : (
+        {activeTab === 'consortium' ? (
           <>
-            <ReportResultsTable
-              items={items}
-              columns={columns}
-              getId={getId}
-              selectedIds={selectedIds}
-              onToggle={handleToggle}
-              onSelectAll={handleSelectAll}
-              onClearSelection={handleClearSelection}
-            />
+            <p className="text-sm text-gray-500 -mt-3 mb-4">
+              Pick a consortium to get every Risk, Action Item, and Meeting linked to it in one bundled report.
+            </p>
+            {/* Filters toolbar */}
+            <div className="flex flex-wrap items-center gap-2.5 bg-white border border-gray-200 rounded-xl shadow-sm p-3 mb-6 w-full">
+              <Dropdown
+                options={consortiumOptions}
+                value={selectedConsortiumId}
+                onChange={setSelectedConsortiumId}
+                size="md"
+                searchable
+                className="w-full sm:w-auto min-w-[220px] bg-white"
+              />
+              <div className="flex items-center gap-1.5">
+                <span className="text-sm text-gray-500 whitespace-nowrap">Date range:</span>
+                <InputField type="date" value={dateFrom} onChange={setDateFrom} size="md" className="bg-white" />
+                <span className="text-sm text-gray-400">to</span>
+                <InputField type="date" value={dateTo} onChange={setDateTo} size="md" className="bg-white" />
+              </div>
+              <div className="relative flex-1 min-w-[200px] w-full sm:w-auto">
+                <InputField placeholder="Search across risks, action items, meetings..." value={search} onChange={setSearch} size="md" className="w-full bg-white" />
+              </div>
+            </div>
 
             <div className="flex justify-end mt-4">
-              <Button variant="primary" onClick={handleGenerateReport} disabled={selectedIds.size === 0}>
-                Generate Report ({selectedIds.size})
+              <Button variant="primary" onClick={handleGenerateConsortiumReport} disabled={!selectedConsortiumId || loading}>
+                Generate Consortium Report
               </Button>
             </div>
+          </>
+        ) : (
+          <>
+            {/* Filters toolbar */}
+            <div className="flex flex-wrap items-center gap-2.5 bg-white border border-gray-200 rounded-xl shadow-sm p-3 mb-6 w-full">
+              {activeTab === 'risk' && (
+                <>
+                  <Dropdown options={RISK_STATUS_OPTIONS} value={riskStatus} onChange={setRiskStatus} size="md" className="w-full sm:w-auto min-w-[150px] bg-white" />
+                  <Dropdown options={RISK_CATEGORY_OPTIONS} value={riskCategory} onChange={setRiskCategory} size="md" className="w-full sm:w-auto min-w-[160px] bg-white" />
+                  <label className="flex items-center gap-2 text-sm text-gray-600 px-2">
+                    <input type="checkbox" checked={highPriorityOnly} onChange={(e) => setHighPriorityOnly(e.target.checked)} />
+                    High priority only
+                  </label>
+                </>
+              )}
+              {activeTab === 'actionItem' && (
+                <>
+                  <Dropdown options={ACTION_ITEM_STATUS_OPTIONS} value={actionItemStatus} onChange={setActionItemStatus} size="md" className="w-full sm:w-auto min-w-[150px] bg-white" />
+                  <label className="flex items-center gap-2 text-sm text-gray-600 px-2">
+                    <input type="checkbox" checked={overdueOnly} onChange={(e) => setOverdueOnly(e.target.checked)} />
+                    Overdue only
+                  </label>
+                </>
+              )}
+              {activeTab === 'meeting' && (
+                <>
+                  <Dropdown options={MEETING_STATUS_OPTIONS} value={meetingStatus} onChange={setMeetingStatus} size="md" className="w-full sm:w-auto min-w-[150px] bg-white" />
+                  <Dropdown options={MEETING_TYPE_OPTIONS} value={meetingType} onChange={setMeetingType} size="md" className="w-full sm:w-auto min-w-[150px] bg-white" />
+                </>
+              )}
+              <div className="flex items-center gap-1.5">
+                <span className="text-sm text-gray-500 whitespace-nowrap">
+                  {activeTab === 'risk' ? 'Created' : activeTab === 'actionItem' ? 'Implementation date' : 'Meeting date'}:
+                </span>
+                <InputField type="date" value={dateFrom} onChange={setDateFrom} size="md" className="bg-white" />
+                <span className="text-sm text-gray-400">to</span>
+                <InputField type="date" value={dateTo} onChange={setDateTo} size="md" className="bg-white" />
+              </div>
+              <div className="relative flex-1 min-w-[200px] w-full sm:w-auto">
+                <InputField placeholder={`Search ${REPORT_ENTITY_LABELS[activeTab].plural.toLowerCase()}...`} value={search} onChange={setSearch} size="md" className="w-full bg-white" />
+              </div>
+            </div>
+
+            {loading ? (
+              <RotatingMessageLoader
+                title="Loading Report Data"
+                messages={['Gathering your risks, action items, and meetings…', 'Applying your consortium filter…']}
+              />
+            ) : (
+              <>
+                <ReportResultsTable
+                  items={items}
+                  columns={columns}
+                  getId={getId}
+                  selectedIds={selectedIds}
+                  onToggle={handleToggle}
+                  onSelectAll={handleSelectAll}
+                  onClearSelection={handleClearSelection}
+                />
+
+                <div className="flex justify-end mt-4">
+                  <Button variant="primary" onClick={handleGenerateReport} disabled={selectedIds.size === 0}>
+                    Generate Report ({selectedIds.size})
+                  </Button>
+                </div>
+              </>
+            )}
           </>
         )}
 
         <ReportPreviewModal isOpen={previewOpen} onClose={() => setPreviewOpen(false)} model={previewModel} />
+        <ConsortiumReportPreviewModal
+          isOpen={consortiumPreviewOpen}
+          onClose={() => setConsortiumPreviewOpen(false)}
+          model={consortiumPreviewModel}
+        />
       </div>
     </Layout>
   );
