@@ -565,11 +565,20 @@ const DashboardStatsGrid = () => {
             .filter(Boolean)
             .filter((id: string) => effectiveConsortiumIds.includes(id));
 
-          // Process My Risks (filter for user's own risks)
+          // Process My Risks -- despite the card's label ("Your
+          // organization's registered risks"), this used to only match
+          // risks this exact user personally created. Match the My Risks
+          // page's "Created by My Organization" filter instead (same
+          // org-tagging check, with a fallback to personal authorship for
+          // legacy risks created before organization[] was always set), so
+          // the two numbers actually agree.
           let myRisks: any[] = [];
           if (myRisksResponse.success && myRisksResponse.data?.data) {
             myRisks = myRisksResponse.data.data.filter((risk: any) => {
-              if (risk.createdBy?._id !== user.id && risk.createdBy !== user.id) return false;
+              const orgIds = Array.isArray(risk.organization) ? risk.organization.map((o: any) => getEntityId(o)).filter(Boolean) : [];
+              const createdByMyOrg = !!user.organizationId && orgIds.includes(user.organizationId);
+              const createdByThisUser = risk.createdBy?._id === user.id || risk.createdBy === user.id;
+              if (!createdByMyOrg && !createdByThisUser) return false;
               const riskConsortiumIds = Array.isArray(risk.consortium)
                 ? risk.consortium.map((c: any) => getEntityId(c)).filter(Boolean)
                 : [];
@@ -1138,7 +1147,7 @@ const DashboardStatsGrid = () => {
             <div className="text-gray-600 text-sm mb-4">Your organization's registered risks</div>
             <button
               className="bg-white rounded-lg px-4 py-2 font-semibold text-gray-900 border border-indigo-200 mt-auto cursor-pointer hover:bg-indigo-50 transition-colors"
-              onClick={() => router.push('/my-risks')}
+              onClick={() => router.push('/my-risks?ownership=created')}
             >
               View My Risks
             </button>

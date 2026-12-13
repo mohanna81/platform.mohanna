@@ -232,7 +232,7 @@ const RiskCard: React.FC<{
   );
 };
 
-const MyRisksList = ({ statusFilter, refreshKey, targetRiskId, initialOwnedFilter }: { statusFilter: string; refreshKey?: number; targetRiskId?: string | null; initialOwnedFilter?: boolean }) => {
+const MyRisksList = ({ statusFilter, refreshKey, targetRiskId, initialOwnedFilter, initialCreatedFilter }: { statusFilter: string; refreshKey?: number; targetRiskId?: string | null; initialOwnedFilter?: boolean; initialCreatedFilter?: boolean }) => {
   const [risks, setRisks] = useState<Risk[]>([]);
   const [loadingState, setLoadingState] = useState({
     isLoading: true,
@@ -251,14 +251,17 @@ const MyRisksList = ({ statusFilter, refreshKey, targetRiskId, initialOwnedFilte
   const [newRiskEditOpen, setNewRiskEditOpen] = useState(false);
   // Ownership dropdown (Organization User only) -- applies on top of
   // whichever status tab is active, rather than being its own tab.
-  const [ownershipFilter, setOwnershipFilter] = useState<'all' | 'owned'>(initialOwnedFilter ? 'owned' : 'all');
+  const [ownershipFilter, setOwnershipFilter] = useState<'all' | 'owned' | 'created'>(
+    initialOwnedFilter ? 'owned' : initialCreatedFilter ? 'created' : 'all'
+  );
   const { user } = useAuth();
   const isOrgUser = user?.role === 'Organization User';
   const { effectiveConsortiumIds, isFilterActive, consortiaLoading } = useConsortium();
 
   useEffect(() => {
     if (initialOwnedFilter) setOwnershipFilter('owned');
-  }, [initialOwnedFilter]);
+    else if (initialCreatedFilter) setOwnershipFilter('created');
+  }, [initialOwnedFilter, initialCreatedFilter]);
 
   const isOwnedByUser = useCallback((risk: Risk) => {
     if (!user?.organizationId) return false;
@@ -308,6 +311,7 @@ const MyRisksList = ({ statusFilter, refreshKey, targetRiskId, initialOwnedFilte
     // visible control to explain why.
     const showOwnershipFilter = statusFilter === 'All Risks' || statusFilter === 'Shared';
     if (showOwnershipFilter && ownershipFilter === 'owned') filtered = filtered.filter(isOwnedByUser);
+    if (showOwnershipFilter && ownershipFilter === 'created') filtered = filtered.filter(isMyOrgRisk);
 
     // Apply the header's global consortium filter, same as every other page.
     if (!consortiaLoading) {
@@ -443,9 +447,10 @@ const MyRisksList = ({ statusFilter, refreshKey, targetRiskId, initialOwnedFilte
             options={[
               { value: 'all', label: 'All Risks' },
               { value: 'owned', label: 'Owned by My Organization' },
+              { value: 'created', label: 'Created by My Organization' },
             ]}
             value={ownershipFilter}
-            onChange={(v) => setOwnershipFilter(v as 'all' | 'owned')}
+            onChange={(v) => setOwnershipFilter(v as 'all' | 'owned' | 'created')}
             fullWidth
           />
         </div>

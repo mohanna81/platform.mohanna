@@ -27,6 +27,10 @@ function MyRisksContent() {
   // ?tab=owned -- there's no separate "Owned" tab, so that just pre-selects
   // the ownership dropdown inside MyRisksList instead.
   const [initialOwnedFilter, setInitialOwnedFilter] = useState(false);
+  // The dashboard's "My Risks" card deep-links here with ?ownership=created
+  // so the risks it lands on match the card's own count -- both now mean
+  // "created by my organization" (see MyRisksList's isMyOrgRisk).
+  const [initialCreatedFilter, setInitialCreatedFilter] = useState(false);
 
   const isOrgUser = user?.role === 'Organization User';
   const isFacilitator = user?.role === 'Facilitator';
@@ -41,6 +45,9 @@ function MyRisksContent() {
       setActiveTab(MITIGATION_TAB);
     } else if (searchParams.get('tab') === 'owned') {
       setInitialOwnedFilter(true);
+    }
+    if (searchParams.get('ownership') === 'created') {
+      setInitialCreatedFilter(true);
     }
     const riskId = searchParams.get('riskId');
     if (riskId) setTargetRiskId(riskId);
@@ -74,6 +81,7 @@ function MyRisksContent() {
               refreshKey={refreshKey}
               targetRiskId={targetRiskId}
               initialOwnedFilter={initialOwnedFilter}
+              initialCreatedFilter={initialCreatedFilter}
             />
           )}
           <NewRiskModal isOpen={showNewRiskModal} onClose={handleCloseNewRisk} />
