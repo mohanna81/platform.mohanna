@@ -17,6 +17,12 @@ interface FormattedTextAreaProps {
   minHeight?: string;
   className?: string;
   showPreview?: boolean;
+  /** Passed through to renderMiniMarkdown -- see its doc comment. Defaults
+   *  to true (meeting-minutes behavior); mitigation/preventive/reactive
+   *  measure fields pass false so an unprefixed line isn't silently
+   *  rendered as a bullet just because the toolbar's list button wasn't
+   *  clicked. */
+  autoBulletPlainLines?: boolean;
 }
 
 const BULLET_LINE_RE = /^(\s*)([-•])\s+/;
@@ -39,7 +45,7 @@ function getLineBounds(value: string, start: number, end: number) {
  *  list line exits the list, like a modern note-taking editor. */
 const FormattedTextArea: React.FC<FormattedTextAreaProps> = ({
   id, name, label, value, onChange, placeholder, required, disabled, error, helperText,
-  rows = 4, minHeight, className = '', showPreview = true,
+  rows = 4, minHeight, className = '', showPreview = true, autoBulletPlainLines = true,
 }) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -162,7 +168,7 @@ const FormattedTextArea: React.FC<FormattedTextAreaProps> = ({
       {showPreview && !!value?.trim() && (
         <div className="mt-2 border border-gray-100 bg-gray-50 rounded-lg p-3 text-sm text-gray-700">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-400 mb-1.5">Preview</p>
-          {renderMiniMarkdown(value)}
+          {renderMiniMarkdown(value, { autoBulletPlainLines })}
         </div>
       )}
     </div>

@@ -778,6 +778,7 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
                 onChange={val => handleChange('mitigation', val)}
                 rows={3}
                 disabled={!isFacilitator || !consortiumWritable}
+                autoBulletPlainLines={false}
               />
             )}
           </div>
@@ -793,6 +794,7 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
               onChange={val => handleChange('preventive', val)}
               rows={3}
               disabled={!isFacilitator || !consortiumWritable}
+              autoBulletPlainLines={false}
             />
 
             <FormattedTextArea
@@ -801,6 +803,7 @@ const EditRiskModal = ({ isOpen, onClose, onSubmit, riskId, onUpdated, onTrackin
               onChange={val => handleChange('reactive', val)}
               rows={3}
               disabled={!isFacilitator || !consortiumWritable}
+              autoBulletPlainLines={false}
             />
           </div>
           )}

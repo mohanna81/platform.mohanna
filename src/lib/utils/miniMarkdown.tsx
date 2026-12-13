@@ -17,12 +17,28 @@ function renderInlineBold(text: string, keyPrefix: string): React.ReactNode[] {
   });
 }
 
-/** Renders a small, safe-by-construction "mini markdown" subset used for
- *  meeting minutes: **bold**, "- "/"• " bullet lines, "1. " numbered lines,
- *  and plain lines. Deliberately not a full markdown parser and never uses
+/** Renders a small, safe-by-construction "mini markdown" subset: **bold**,
+ *  "- "/"• " bullet lines, "1. " numbered lines, and plain lines.
+ *  Deliberately not a full markdown parser and never uses
  *  dangerouslySetInnerHTML — keep it that way; anything richer needs a real
- *  sanitizer on both write and read paths. */
-export function renderMiniMarkdown(text: string | undefined | null): React.ReactNode {
+ *  sanitizer on both write and read paths.
+ *
+ *  `autoBulletPlainLines` (default true) controls what an unprefixed,
+ *  non-empty line becomes: meeting minutes are typically jotted one short
+ *  thought per line, inconsistently prefixed, and rendering the unprefixed
+ *  ones as flush, unmarked paragraphs made several in a row read as one
+ *  dense, hard-to-scan block -- so by default every run of them is grouped
+ *  into a single bulleted list regardless of whether "- "/"• " was typed.
+ *  Risk mitigation/preventive/reactive measures use the opposite: typing a
+ *  plain line and never touching the toolbar's bullet button should not
+ *  silently turn it into a bulleted list in the preview -- pass `false`
+ *  there so only explicitly "- "/"• "-prefixed lines become list items and
+ *  everything else stays its own plain paragraph. */
+export function renderMiniMarkdown(
+  text: string | undefined | null,
+  options?: { autoBulletPlainLines?: boolean }
+): React.ReactNode {
+  const autoBulletPlainLines = options?.autoBulletPlainLines ?? true;
   if (!text) return null;
   const lines = text.split('\n');
   const blocks: React.ReactNode[] = [];
@@ -55,26 +71,46 @@ export function renderMiniMarkdown(text: string | undefined | null): React.React
       continue;
     }
 
-    // Every other non-blank line becomes a bullet item, whether or not it
-    // was explicitly typed with a "- "/"• " prefix -- minutes are typically
-    // jotted one short thought per line, inconsistently prefixed, and
-    // rendering the unprefixed ones as flush, unmarked paragraphs made
-    // several in a row read as one dense, hard-to-scan block. Grouping
-    // every run of them into a single bulleted list (same treatment as
-    // mitigation/preventive/reactive measures elsewhere) gives each line
-    // its own marker and consistent spacing instead.
-    const items: string[] = [];
-    while (i < lines.length && lines[i].trim() !== '' && !lines[i].match(NUMBERED_RE)) {
-      const m = lines[i].match(BULLET_RE);
-      items.push(m ? m[1] : lines[i]);
-      i++;
+    if (autoBulletPlainLines) {
+      const items: string[] = [];
+      while (i < lines.length && lines[i].trim() !== '' && !lines[i].match(NUMBERED_RE)) {
+        const m = lines[i].match(BULLET_RE);
+        items.push(m ? m[1] : lines[i]);
+        i++;
+      }
+      const groupKey = key++;
+      blocks.push(
+        <ul key={`ul-${groupKey}`} className="list-disc pl-5 space-y-1">
+          {items.map((item, idx) => <li key={idx}>{renderInlineBold(item, `ul-${groupKey}-${idx}`)}</li>)}
+        </ul>
+      );
+      continue;
     }
-    const groupKey = key++;
-    blocks.push(
-      <ul key={`ul-${groupKey}`} className="list-disc pl-5 space-y-1">
-        {items.map((item, idx) => <li key={idx}>{renderInlineBold(item, `ul-${groupKey}-${idx}`)}</li>)}
-      </ul>
-    );
+
+    // Only an explicit "- "/"• " prefix becomes a bulleted list -- group
+    // consecutive explicitly-prefixed lines together, stopping the group at
+    // the first unprefixed line.
+    if (lines[i].match(BULLET_RE)) {
+      const items: string[] = [];
+      while (i < lines.length) {
+        const m = lines[i].match(BULLET_RE);
+        if (!m) break;
+        items.push(m[1]);
+        i++;
+      }
+      const groupKey = key++;
+      blocks.push(
+        <ul key={`ul-${groupKey}`} className="list-disc pl-5 space-y-1">
+          {items.map((item, idx) => <li key={idx}>{renderInlineBold(item, `ul-${groupKey}-${idx}`)}</li>)}
+        </ul>
+      );
+      continue;
+    }
+
+    // Plain, unprefixed line -- its own paragraph, exactly as typed.
+    const lineKey = key++;
+    blocks.push(<p key={`p-${lineKey}`}>{renderInlineBold(lines[i], `p-${lineKey}`)}</p>);
+    i++;
   }
 
   return <div className="space-y-2">{blocks}</div>;

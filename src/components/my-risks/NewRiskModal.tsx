@@ -379,6 +379,7 @@ const NewRiskModal: React.FC<NewRiskModalProps> = ({ isOpen, onClose, editMode =
           required
           rows={3}
           error={errors.mitigation}
+          autoBulletPlainLines={false}
         />
         <div className="flex justify-end gap-2 mt-6">
           <Button type="button" variant="secondary" onClick={() => onClose()} disabled={isSubmitting}>Cancel</Button>
