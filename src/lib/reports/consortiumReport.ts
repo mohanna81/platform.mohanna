@@ -1,6 +1,7 @@
 import { Risk } from '@/lib/api/services/risks';
 import { ActionItem } from '@/lib/api/services/actionitems';
 import { Meeting } from '@/lib/api/services/meetings';
+import { buildConsortiumBriefing, buildConsortiumStatTiles, StatTile } from './briefing';
 
 const getEntityId = (value: unknown): string => {
   if (!value) return '';
@@ -30,6 +31,8 @@ export interface ConsortiumReportModel {
   meetings: Meeting[];
   generatedAt: Date;
   generatedBy: string;
+  briefing: string;
+  statTiles: StatTile[];
 }
 
 export function buildConsortiumReportModel(params: {
@@ -42,14 +45,19 @@ export function buildConsortiumReportModel(params: {
   generatedBy: string;
 }): ConsortiumReportModel {
   const { consortiumId, consortiumName, allRisks, allActionItems, allMeetings, filtersSummary, generatedBy } = params;
+  const risks = allRisks.filter((risk) => consortiumIdsOf(risk.consortium).includes(consortiumId));
+  const actionItems = allActionItems.filter((item) => consortiumIdsOf(item.consortium).includes(consortiumId));
+  const meetings = allMeetings.filter((meeting) => consortiumIdsOf(meeting.consortium).includes(consortiumId));
   return {
     consortiumId,
     consortiumName,
     filtersSummary,
-    risks: allRisks.filter((risk) => consortiumIdsOf(risk.consortium).includes(consortiumId)),
-    actionItems: allActionItems.filter((item) => consortiumIdsOf(item.consortium).includes(consortiumId)),
-    meetings: allMeetings.filter((meeting) => consortiumIdsOf(meeting.consortium).includes(consortiumId)),
+    risks,
+    actionItems,
+    meetings,
     generatedAt: new Date(),
     generatedBy,
+    briefing: buildConsortiumBriefing(risks, actionItems, meetings),
+    statTiles: buildConsortiumStatTiles(risks, actionItems, meetings),
   };
 }

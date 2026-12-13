@@ -30,4 +30,10 @@ export interface ReportModel<T> {
   isCombined: boolean;
   generatedAt: Date;
   generatedBy: string;
+  /** Professional narrative briefing the data -- a deterministic,
+   *  rule-based paragraph built from the actual selected items. */
+  briefing: string;
+  /** Headline numbers shown as tiles above the briefing paragraph, in both
+   *  the preview modal and the PDF. */
+  statTiles: { label: string; value: number }[];
 }

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Document, Page, View, Text, Image, StyleSheet } from '@react-pdf/renderer';
 import { ReportModel, REPORT_ENTITY_LABELS } from '../types';
+import { StatTile } from '../briefing';
 
 // 'Helvetica' / 'Helvetica-Bold' are standard PDF fonts react-pdf recognizes
 // by name with no Font.register call needed.
@@ -62,16 +63,17 @@ const styles = StyleSheet.create({
     fontFamily: 'Helvetica-Bold',
     color: TEAL,
     marginTop: 14,
-    marginBottom: 6,
+    marginBottom: 8,
   },
   detailRow: {
     flexDirection: 'row',
     borderBottomWidth: 1,
     borderBottomColor: BORDER,
-    paddingVertical: 5,
+    paddingVertical: 6,
   },
-  detailLabel: { width: 130, fontSize: 9, fontFamily: 'Helvetica-Bold', color: '#374151' },
-  detailValue: { flex: 1, fontSize: 9, color: DARK },
+  detailRowAlt: { backgroundColor: '#FAFAFA' },
+  detailLabel: { flexBasis: '32%', fontSize: 9, fontFamily: 'Helvetica-Bold', color: '#374151' },
+  detailValue: { flexBasis: '68%', fontSize: 9, color: DARK },
   summaryBar: {
     flexDirection: 'row',
     backgroundColor: PEACH,
@@ -88,16 +90,64 @@ const styles = StyleSheet.create({
     padding: 8,
     marginBottom: 8,
   },
+  itemCardAlt: { backgroundColor: '#FAFAFA' },
   itemCardTitle: {
     fontSize: 10,
     fontFamily: 'Helvetica-Bold',
     color: DARK,
     marginBottom: 4,
   },
-  itemCardRow: { flexDirection: 'row', marginBottom: 2 },
-  itemCardLabel: { width: 110, fontSize: 8, color: '#6B7280' },
-  itemCardValue: { flex: 1, fontSize: 8, color: DARK },
+  itemCardRow: { flexDirection: 'row', marginBottom: 3 },
+  itemCardLabel: { flexBasis: '34%', fontSize: 8, color: '#6B7280' },
+  itemCardValue: { flexBasis: '66%', fontSize: 8, color: DARK },
+  execSummaryCard: {
+    borderWidth: 1,
+    borderColor: BORDER,
+    borderRadius: 6,
+    padding: 10,
+    marginBottom: 14,
+    backgroundColor: '#FAFAFA',
+  },
+  execSummaryTitle: {
+    fontSize: 11,
+    fontFamily: 'Helvetica-Bold',
+    color: TEAL,
+    marginBottom: 8,
+  },
+  tileRow: { flexDirection: 'row', marginBottom: 10 },
+  tile: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: '#D6ECE9',
+    backgroundColor: '#F5FAF9',
+    borderRadius: 4,
+    paddingVertical: 6,
+    alignItems: 'center',
+  },
+  tileValue: { fontSize: 14, fontFamily: 'Helvetica-Bold', color: TEAL },
+  tileLabel: { fontSize: 7, color: '#6B7280', marginTop: 2, textAlign: 'center' },
+  briefingText: { fontSize: 9, color: '#374151', lineHeight: 1.4 },
 });
+
+function ExecutiveSummary({ briefing, statTiles }: { briefing: string; statTiles: StatTile[] }) {
+  return (
+    <View style={styles.execSummaryCard} wrap={false}>
+      <Text style={styles.execSummaryTitle}>Executive Summary</Text>
+      <View style={styles.tileRow}>
+        {statTiles.map((tile, index) => (
+          <View
+            key={tile.label}
+            style={[styles.tile, { marginLeft: index === 0 ? 0 : 4 }]}
+          >
+            <Text style={styles.tileValue}>{tile.value}</Text>
+            <Text style={styles.tileLabel}>{tile.label}</Text>
+          </View>
+        ))}
+      </View>
+      <Text style={styles.briefingText}>{briefing}</Text>
+    </View>
+  );
+}
 
 function Header<T>({ model }: { model: ReportModel<T> }) {
   const label = REPORT_ENTITY_LABELS[model.type];
@@ -139,8 +189,12 @@ function SingleItemDetail<T>({ model }: { model: ReportModel<T> }) {
   return (
     <View>
       <Text style={styles.sectionTitle}>{REPORT_ENTITY_LABELS[model.type].singular} Detail</Text>
-      {model.columns.map((column) => (
-        <View key={column.key} style={styles.detailRow} wrap={false}>
+      {model.columns.map((column, index) => (
+        <View
+          key={column.key}
+          style={index % 2 === 1 ? [styles.detailRow, styles.detailRowAlt] : styles.detailRow}
+          wrap={false}
+        >
           <Text style={styles.detailLabel}>{column.label}</Text>
           <Text style={styles.detailValue}>{column.value(item) || '—'}</Text>
         </View>
@@ -159,7 +213,7 @@ function CombinedSummary<T>({ model }: { model: ReportModel<T> }) {
         </Text>
       </View>
       {model.items.map((item, index) => (
-        <View key={index} style={styles.itemCard} wrap={false}>
+        <View key={index} style={index % 2 === 1 ? [styles.itemCard, styles.itemCardAlt] : styles.itemCard} wrap={false}>
           <Text style={styles.itemCardTitle}>
             {index + 1}. {model.columns[0]?.value(item) || label.singular}
           </Text>
@@ -180,6 +234,7 @@ export default function ReportDocument<T>({ model }: { model: ReportModel<T> }) 
     <Document title={`${REPORT_ENTITY_LABELS[model.type].plural} Report`} author="Risk Sharing Platform">
       <Page size="A4" style={styles.page} wrap>
         <Header model={model} />
+        <ExecutiveSummary briefing={model.briefing} statTiles={model.statTiles} />
         {model.isCombined ? <CombinedSummary model={model} /> : <SingleItemDetail model={model} />}
         <Footer />
       </Page>

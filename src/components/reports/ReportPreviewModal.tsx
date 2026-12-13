@@ -35,6 +35,19 @@ export default function ReportPreviewModal<T>({ isOpen, onClose, model }: Report
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={`${model.isCombined ? label.plural : label.singular} Report`} size="2xl">
       <div className="space-y-4">
+        <div className="rounded-xl border border-gray-200 bg-white p-4">
+          <h4 className="text-sm font-semibold text-[#0b1320] mb-3">Executive Summary</h4>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-4">
+            {model.statTiles.map((tile) => (
+              <div key={tile.label} className="rounded-lg bg-[#F5FAF9] border border-[#2a9d8f]/20 px-3 py-2.5 text-center">
+                <p className="text-xl font-bold text-[#2a9d8f]">{tile.value}</p>
+                <p className="text-[11px] text-gray-500 mt-0.5 leading-tight">{tile.label}</p>
+              </div>
+            ))}
+          </div>
+          <p className="text-sm text-gray-700 leading-relaxed">{model.briefing}</p>
+        </div>
+
         <div className="rounded-xl border border-[#2a9d8f]/30 bg-[#F5FAF9] p-4">
           <div className="flex items-center justify-between">
             <div>

@@ -3,6 +3,7 @@ import { Document, Page, View, Text, Image, StyleSheet } from '@react-pdf/render
 import { ConsortiumReportModel } from '../consortiumReport';
 import { RISK_COLUMNS, ACTION_ITEM_COLUMNS, MEETING_COLUMNS } from '../columns';
 import { ReportColumn } from '../types';
+import { StatTile } from '../briefing';
 import { Risk } from '@/lib/api/services/risks';
 import { ActionItem } from '@/lib/api/services/actionitems';
 import { Meeting } from '@/lib/api/services/meetings';
@@ -51,7 +52,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   footerText: { fontSize: 8, color: '#9CA3AF' },
-  sectionTitle: { fontSize: 13, fontFamily: 'Helvetica-Bold', color: TEAL, marginTop: 18, marginBottom: 6 },
+  sectionTitle: { fontSize: 13, fontFamily: 'Helvetica-Bold', color: TEAL, marginTop: 18, marginBottom: 8 },
   summaryBar: {
     flexDirection: 'row',
     backgroundColor: PEACH,
@@ -63,11 +64,51 @@ const styles = StyleSheet.create({
   summaryBarText: { fontSize: 10, fontFamily: 'Helvetica-Bold', color: DARK },
   emptyText: { fontSize: 9, color: '#9CA3AF', marginBottom: 10 },
   itemCard: { borderWidth: 1, borderColor: BORDER, borderRadius: 4, padding: 8, marginBottom: 8 },
+  itemCardAlt: { backgroundColor: '#FAFAFA' },
   itemCardTitle: { fontSize: 10, fontFamily: 'Helvetica-Bold', color: DARK, marginBottom: 4 },
-  itemCardRow: { flexDirection: 'row', marginBottom: 2 },
-  itemCardLabel: { width: 110, fontSize: 8, color: '#6B7280' },
-  itemCardValue: { flex: 1, fontSize: 8, color: DARK },
+  itemCardRow: { flexDirection: 'row', marginBottom: 3 },
+  itemCardLabel: { flexBasis: '34%', fontSize: 8, color: '#6B7280' },
+  itemCardValue: { flexBasis: '66%', fontSize: 8, color: DARK },
+  execSummaryCard: {
+    borderWidth: 1,
+    borderColor: BORDER,
+    borderRadius: 6,
+    padding: 10,
+    marginBottom: 14,
+    backgroundColor: '#FAFAFA',
+  },
+  execSummaryTitle: { fontSize: 11, fontFamily: 'Helvetica-Bold', color: TEAL, marginBottom: 8 },
+  tileRow: { flexDirection: 'row', marginBottom: 10 },
+  tile: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: '#D6ECE9',
+    backgroundColor: '#F5FAF9',
+    borderRadius: 4,
+    paddingVertical: 6,
+    alignItems: 'center',
+  },
+  tileValue: { fontSize: 14, fontFamily: 'Helvetica-Bold', color: TEAL },
+  tileLabel: { fontSize: 7, color: '#6B7280', marginTop: 2, textAlign: 'center' },
+  briefingText: { fontSize: 9, color: '#374151', lineHeight: 1.4 },
 });
+
+function ExecutiveSummary({ briefing, statTiles }: { briefing: string; statTiles: StatTile[] }) {
+  return (
+    <View style={styles.execSummaryCard} wrap={false}>
+      <Text style={styles.execSummaryTitle}>Executive Summary</Text>
+      <View style={styles.tileRow}>
+        {statTiles.map((tile, index) => (
+          <View key={tile.label} style={[styles.tile, { marginLeft: index === 0 ? 0 : 4 }]}>
+            <Text style={styles.tileValue}>{tile.value}</Text>
+            <Text style={styles.tileLabel}>{tile.label}</Text>
+          </View>
+        ))}
+      </View>
+      <Text style={styles.briefingText}>{briefing}</Text>
+    </View>
+  );
+}
 
 function Header({ model }: { model: ConsortiumReportModel }) {
   return (
@@ -110,7 +151,7 @@ function Section<T>({ title, items, columns }: { title: string; items: T[]; colu
             <Text style={styles.summaryBarText}>{items.length} {title.toLowerCase()} included</Text>
           </View>
           {items.map((item, index) => (
-            <View key={index} style={styles.itemCard} wrap={false}>
+            <View key={index} style={index % 2 === 1 ? [styles.itemCard, styles.itemCardAlt] : styles.itemCard} wrap={false}>
               <Text style={styles.itemCardTitle}>
                 {index + 1}. {columns[0]?.value(item) || title}
               </Text>
@@ -133,6 +174,7 @@ export default function ConsortiumReportDocument({ model }: { model: ConsortiumR
     <Document title={`${model.consortiumName} Consortium Report`} author="Risk Sharing Platform">
       <Page size="A4" style={styles.page} wrap>
         <Header model={model} />
+        <ExecutiveSummary briefing={model.briefing} statTiles={model.statTiles} />
         <Section<Risk> title="Risks" items={model.risks} columns={RISK_COLUMNS} />
         <Section<ActionItem> title="Action Items" items={model.actionItems} columns={ACTION_ITEM_COLUMNS} />
         <Section<Meeting> title="Meetings" items={model.meetings} columns={MEETING_COLUMNS} />

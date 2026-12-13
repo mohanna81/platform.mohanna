@@ -26,8 +26,22 @@ function rowsFor<T>(items: T[], columns: ReportColumn<T>[]): Record<string, stri
   });
 }
 
+function buildSummarySheet(model: ConsortiumReportModel): XLSX.WorkSheet {
+  const rows: (string | number)[][] = [
+    ['Executive Summary'],
+    [model.briefing],
+    [],
+    ['Metric', 'Value'],
+    ...model.statTiles.map((tile) => [tile.label, tile.value]),
+  ];
+  const sheet = XLSX.utils.aoa_to_sheet(rows);
+  sheet['!cols'] = [{ wch: 20 }, { wch: 80 }];
+  return sheet;
+}
+
 export function exportConsortiumReportToExcel(model: ConsortiumReportModel) {
   const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, buildSummarySheet(model), 'Summary');
   XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(rowsFor(model.risks, RISK_COLUMNS)), 'Risks');
   XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(rowsFor(model.actionItems, ACTION_ITEM_COLUMNS)), 'Action Items');
   XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(rowsFor(model.meetings, MEETING_COLUMNS)), 'Meetings');
@@ -49,6 +63,7 @@ export function exportConsortiumReportToCsv(model: ConsortiumReportModel) {
     const csv = rows.length > 0 ? XLSX.utils.sheet_to_csv(XLSX.utils.json_to_sheet(rows)) : '(none)';
     return `${title}\n${csv}`;
   });
-  const blob = new Blob([blocks.join('\n\n')], { type: 'text/csv;charset=utf-8;' });
+  const summaryCsv = XLSX.utils.sheet_to_csv(buildSummarySheet(model));
+  const blob = new Blob([`${summaryCsv}\n\n${blocks.join('\n\n')}`], { type: 'text/csv;charset=utf-8;' });
   downloadBlob(blob, `${fileStem(model)}.csv`);
 }

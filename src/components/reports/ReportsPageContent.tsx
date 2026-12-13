@@ -20,6 +20,7 @@ import { fetchFacilitatorActionItems, isActionItemOverdue } from '@/lib/reports/
 import { fetchFacilitatorMeetings } from '@/lib/reports/meetingData';
 import { RISK_COLUMNS, ACTION_ITEM_COLUMNS, MEETING_COLUMNS } from '@/lib/reports/columns';
 import { buildConsortiumReportModel, ConsortiumReportModel } from '@/lib/reports/consortiumReport';
+import { buildStats, composeBriefing, buildStatTiles } from '@/lib/reports/briefing';
 
 type Tab = ReportEntityType | 'consortium';
 
@@ -258,6 +259,7 @@ export default function ReportsPageContent() {
       showToast.error('Select at least one record to generate a report');
       return;
     }
+    const stats = buildStats(activeTab, selectedItems as unknown as Risk[]);
     const model: ReportModel<ActiveItem> = {
       type: activeTab,
       filtersSummary,
@@ -266,6 +268,8 @@ export default function ReportsPageContent() {
       isCombined: selectedItems.length > 1,
       generatedAt: new Date(),
       generatedBy: user?.name || 'Unknown',
+      briefing: composeBriefing(activeTab, stats),
+      statTiles: buildStatTiles(activeTab, stats),
     };
     setPreviewModel(model);
     setPreviewOpen(true);
