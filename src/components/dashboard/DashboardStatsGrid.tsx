@@ -1200,7 +1200,7 @@ const DashboardStatsGrid = () => {
         <div className="rounded-xl bg-gradient-to-br from-green-50 to-green-100 p-6 flex flex-col items-start min-h-[160px] border border-green-200">
           <div className="flex items-center justify-between w-full mb-3">
             <span className="font-semibold text-lg text-gray-900">
-              {hasAdminPrivileges ? 'Total Action Items' :
+              {hasAdminPrivileges ? 'In Progress Action Items' :
                roleHelpers.isOrganization() ? 'Progress Action Items' : isFacilitator ? 'Upcoming Meetings' : 'Action Items'}
             </span>
             {hasAdminPrivileges || roleHelpers.isOrganization() || !isFacilitator ? (
@@ -1221,7 +1221,7 @@ const DashboardStatsGrid = () => {
           </div>
           <div className="text-gray-600 text-sm mb-4">
             {hasAdminPrivileges 
-              ? 'All action items in the system'
+              ? 'Action items assigned to you'
               : roleHelpers.isOrganization()
               ? 'Action items assigned to you'
               : isFacilitator ? 'Meetings scheduled for the future' : 'Pending action items assigned to you'
