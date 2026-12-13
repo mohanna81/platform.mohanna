@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { risksService, RiskAuditLogEntry, RiskAuditAction } from '@/lib/api/services/risks';
+import { useAuth } from '@/lib/auth/AuthContext';
 
 interface AuditableRisk {
   _id: string;
   title: string;
   createdAt?: string;
-  createdBy?: { name?: string; email?: string };
+  createdBy?: { _id?: string; name?: string; email?: string };
 }
 
 interface RiskAuditModalProps {
@@ -93,7 +94,7 @@ const ACTION_STYLE: Record<RiskAuditAction, { label: string; bg: string; iconBg:
   },
 };
 
-const AuditEntryCard: React.FC<{ entry: RiskAuditLogEntry }> = ({ entry }) => {
+const AuditEntryCard: React.FC<{ entry: RiskAuditLogEntry; maskActor: boolean }> = ({ entry, maskActor }) => {
   const style = ACTION_STYLE[entry.action] || ACTION_STYLE.Edited;
   return (
     <div className={`flex items-start gap-3 p-3 rounded-xl border ${style.bg}`}>
@@ -115,8 +116,14 @@ const AuditEntryCard: React.FC<{ entry: RiskAuditLogEntry }> = ({ entry }) => {
         {entry.organization?.name && (
           <p className="text-xs text-gray-500">{entry.organization.name}</p>
         )}
-        <p className="text-sm text-gray-800 font-medium">{entry.actor?.name || 'Unknown'}</p>
-        {entry.actor?.email && <p className="text-xs text-gray-500">{entry.actor.email}</p>}
+        {maskActor ? (
+          <p className="text-sm text-gray-800 font-medium">Risk Creator</p>
+        ) : (
+          <>
+            <p className="text-sm text-gray-800 font-medium">{entry.actor?.name || 'Unknown'}</p>
+            {entry.actor?.email && <p className="text-xs text-gray-500">{entry.actor.email}</p>}
+          </>
+        )}
         <p className="text-xs text-gray-400 mt-1">{fmt(entry.createdAt)}</p>
       </div>
     </div>
@@ -124,8 +131,15 @@ const AuditEntryCard: React.FC<{ entry: RiskAuditLogEntry }> = ({ entry }) => {
 };
 
 const RiskAuditModal: React.FC<RiskAuditModalProps> = ({ risk, onClose }) => {
+  const { user } = useAuth();
   const [entries, setEntries] = useState<RiskAuditLogEntry[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Only the risk's own creator gets to see who that is -- everyone else
+  // (even a Facilitator/Admin who can otherwise view this risk and its
+  // audit trail) sees every entry authored by the creator as "Risk Creator"
+  // instead of their actual name/email.
+  const isCreator = !!user && !!risk.createdBy?._id && user.id === risk.createdBy._id;
 
   useEffect(() => {
     let cancelled = false;
@@ -175,7 +189,11 @@ const RiskAuditModal: React.FC<RiskAuditModalProps> = ({ risk, onClose }) => {
           ) : (
             <>
               {entries.map((entry) => (
-                <AuditEntryCard key={entry._id} entry={entry} />
+                <AuditEntryCard
+                  key={entry._id}
+                  entry={entry}
+                  maskActor={!isCreator && !!entry.actor?._id && entry.actor._id === risk.createdBy?._id}
+                />
               ))}
 
               {/* Created -- always the oldest entry, shown last */}
@@ -187,8 +205,14 @@ const RiskAuditModal: React.FC<RiskAuditModalProps> = ({ risk, onClose }) => {
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-blue-700 uppercase tracking-wide mb-0.5">Created</p>
-                  <p className="text-sm text-gray-800 font-medium">{risk.createdBy?.name || 'Unknown'}</p>
-                  {risk.createdBy?.email && <p className="text-xs text-gray-500">{risk.createdBy.email}</p>}
+                  {isCreator ? (
+                    <>
+                      <p className="text-sm text-gray-800 font-medium">{risk.createdBy?.name || 'Unknown'}</p>
+                      {risk.createdBy?.email && <p className="text-xs text-gray-500">{risk.createdBy.email}</p>}
+                    </>
+                  ) : (
+                    <p className="text-sm text-gray-800 font-medium">Risk Creator</p>
+                  )}
                   <p className="text-xs text-gray-400 mt-1">{fmt(risk.createdAt)}</p>
                 </div>
               </div>
