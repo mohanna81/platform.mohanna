@@ -1192,7 +1192,7 @@ const DashboardStatsGrid = () => {
           <div className="flex items-center justify-between w-full mb-3">
             <span className="font-semibold text-lg text-gray-900">
               {hasAdminPrivileges ? 'Total Action Items' :
-               roleHelpers.isOrganization() ? 'Total Action Items' : isFacilitator ? 'Upcoming Meetings' : 'Action Items'}
+               roleHelpers.isOrganization() ? 'Progress Action Items' : isFacilitator ? 'Upcoming Meetings' : 'Action Items'}
             </span>
             {hasAdminPrivileges || roleHelpers.isOrganization() || !isFacilitator ? (
             <CheckSquare className="w-6 h-6 text-green-500" />
@@ -1212,9 +1212,9 @@ const DashboardStatsGrid = () => {
           </div>
           <div className="text-gray-600 text-sm mb-4">
             {hasAdminPrivileges 
-              ? 'All action items in the system' 
-              : roleHelpers.isOrganization() 
-              ? 'All consortium action items' 
+              ? 'All action items in the system'
+              : roleHelpers.isOrganization()
+              ? 'Action items assigned to you'
               : isFacilitator ? 'Meetings scheduled for the future' : 'Pending action items assigned to you'
             }
           </div>
