@@ -298,6 +298,17 @@ const DashboardStatsGrid = () => {
               }
             }
 
+            // Check if user is one of the additional assignees -- the
+            // "Complete Meeting" flow's multi-assignee picker puts every
+            // assignee past the first here (assignTo only ever holds the
+            // primary one). Matches the Action Items page's logic exactly.
+            if (Array.isArray(item.additionalAssignees)) {
+              const additionalIds = item.additionalAssignees.map((assignee: any) => getEntityId(assignee)).filter(Boolean);
+              if (additionalIds.includes(userId)) {
+                return true;
+              }
+            }
+
             return false;
           });
 
@@ -621,23 +632,43 @@ const DashboardStatsGrid = () => {
 
               // Check if user's organization is assigned to this action item
               if (item.assignToModel === 'Organization') {
-                if (Array.isArray(item.organization)) {
-                  const orgIds = item.organization.map((org: any) => getEntityId(org)).filter(Boolean);
-                  // Check if user's organization is in the assigned organizations
-                  return orgIds.some((orgId: string) => {
-                    // We need to check if this organization matches the user's organization
-                    // This would need user's organization info which we should get from user context
-                    return user.organizationId === orgId;
-                  });
+                const assignedOrgId = typeof item.assignTo === 'object'
+                  ? getEntityId(item.assignTo)
+                  : item.assignTo;
+                if (user.organizationId && user.organizationId === assignedOrgId) {
+                  return true;
                 }
               }
 
-              // Check if user is in organizationUser list (fallback for legacy structure)
+              // Legacy check for assignToUser (for backward compatibility)
+              if (item.assignToUser) {
+                const assignedUserId = typeof item.assignToUser === 'object'
+                  ? getEntityId(item.assignToUser)
+                  : item.assignToUser;
+                if (assignedUserId === user.id) {
+                  return true;
+                }
+              }
+
+              // Check if user is in organizationUser list (one of several
+              // specific people this item was assigned to)
               if (Array.isArray(item.organizationUser)) {
-                return item.organizationUser.some((orgUser: any) => {
-                  if (typeof orgUser === 'string') return orgUser === user.id;
-                  return orgUser?._id === user.id;
-                });
+                const orgUserIds = item.organizationUser.map((orgUser: any) => getEntityId(orgUser)).filter(Boolean);
+                if (orgUserIds.includes(user.id)) {
+                  return true;
+                }
+              }
+
+              // Check if user is one of the additional assignees -- the
+              // "Complete Meeting" flow's multi-assignee picker puts every
+              // assignee past the first here (assignTo only ever holds the
+              // primary one). Matches the Action Items page's logic exactly;
+              // missing this undercounted items for a second/third assignee.
+              if (Array.isArray(item.additionalAssignees)) {
+                const additionalIds = item.additionalAssignees.map((assignee: any) => getEntityId(assignee)).filter(Boolean);
+                if (additionalIds.includes(user.id)) {
+                  return true;
+                }
               }
 
               return false;
