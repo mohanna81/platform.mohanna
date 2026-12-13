@@ -225,7 +225,7 @@ export default function ReportsPageContent() {
 
   return (
     <Layout>
-      <div className="min-h-screen px-2 sm:px-3 md:px-4 max-w-screen-xl mx-auto py-6">
+      <div className="min-h-screen px-2 sm:px-3 md:px-4 py-6">
         <div className="flex flex-col gap-2 mb-4 w-full">
           <h1 className="text-2xl sm:text-3xl font-bold text-black">Reports</h1>
           <p className="text-sm text-gray-500">

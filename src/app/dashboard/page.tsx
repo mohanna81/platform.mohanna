@@ -107,7 +107,7 @@ export default function DashboardPage() {
   return (
     <ProtectedRoute>
       <Layout>
-        <div className="min-h-screen px-2 sm:px-3 md:px-4 max-w-screen-xl mx-auto py-6">
+        <div className="min-h-screen px-2 sm:px-3 md:px-4 py-6">
           <DashboardHeader />
           <DashboardStatsGrid />
         </div>
