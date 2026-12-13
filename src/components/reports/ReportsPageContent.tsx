@@ -84,6 +84,11 @@ export default function ReportsPageContent() {
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [meetingStatus, setMeetingStatus] = useState('');
   const [meetingType, setMeetingType] = useState('');
+  // Applies to risk.createdAt / actionItem.implementationDate / meeting.date
+  // depending on activeType -- one shared pair instead of three near-identical
+  // ones since only one is ever visible at a time.
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [previewModel, setPreviewModel] = useState<ReportModel<Risk | ActionItem | Meeting> | null>(null);
@@ -123,7 +128,20 @@ export default function ReportsPageContent() {
     setOverdueOnly(false);
     setMeetingStatus('');
     setMeetingType('');
+    setDateFrom('');
+    setDateTo('');
     setSelectedIds(new Set());
+  };
+
+  // Inclusive on both ends -- a "to" date of 2026-01-10 includes records
+  // dated anywhere on the 10th, not just up to midnight at its start.
+  const withinDateRange = (value?: string | null) => {
+    if (!dateFrom && !dateTo) return true;
+    if (!value) return false;
+    const date = new Date(value).getTime();
+    if (dateFrom && date < new Date(dateFrom).getTime()) return false;
+    if (dateTo && date > new Date(dateTo).getTime() + 24 * 60 * 60 * 1000 - 1) return false;
+    return true;
   };
 
   const filteredRisks = useMemo(() => {
@@ -132,44 +150,51 @@ export default function ReportsPageContent() {
       if (riskStatus && risk.status !== riskStatus) return false;
       if (riskCategory && risk.category !== riskCategory) return false;
       if (highPriorityOnly && !riskHighPriority(risk)) return false;
+      if (!withinDateRange(risk.createdAt)) return false;
       if (searchLower) {
         const haystack = `${risk.title} ${risk.statement} ${risk.code}`.toLowerCase();
         if (!haystack.includes(searchLower)) return false;
       }
       return true;
     });
-  }, [risks, riskStatus, riskCategory, highPriorityOnly, search]);
+  }, [risks, riskStatus, riskCategory, highPriorityOnly, search, dateFrom, dateTo]);
 
   const filteredActionItems = useMemo(() => {
     const searchLower = search.trim().toLowerCase();
     return actionItems.filter((item) => {
       if (actionItemStatus && item.status !== actionItemStatus) return false;
       if (overdueOnly && !isActionItemOverdue(item)) return false;
+      if (!withinDateRange(item.implementationDate)) return false;
       if (searchLower) {
         const haystack = `${item.title} ${item.description}`.toLowerCase();
         if (!haystack.includes(searchLower)) return false;
       }
       return true;
     });
-  }, [actionItems, actionItemStatus, overdueOnly, search]);
+  }, [actionItems, actionItemStatus, overdueOnly, search, dateFrom, dateTo]);
 
   const filteredMeetings = useMemo(() => {
     const searchLower = search.trim().toLowerCase();
     return meetings.filter((meeting) => {
       if (meetingStatus && meeting.status !== meetingStatus) return false;
       if (meetingType && meeting.meetingType !== meetingType) return false;
+      if (!withinDateRange(meeting.date)) return false;
       if (searchLower) {
         const haystack = `${meeting.title} ${meeting.agenda}`.toLowerCase();
         if (!haystack.includes(searchLower)) return false;
       }
       return true;
     });
-  }, [meetings, meetingStatus, meetingType, search]);
+  }, [meetings, meetingStatus, meetingType, search, dateFrom, dateTo]);
 
   const filtersSummary = useMemo(() => {
     const summary: string[] = [];
     if (isFilterActive) summary.push('Consortium filter applied');
     if (search.trim()) summary.push(`Search: "${search.trim()}"`);
+    if (dateFrom || dateTo) {
+      const dateLabel = activeType === 'risk' ? 'Created' : activeType === 'actionItem' ? 'Implementation date' : 'Date';
+      summary.push(`${dateLabel}: ${dateFrom || '…'} to ${dateTo || '…'}`);
+    }
     if (activeType === 'risk') {
       if (riskStatus) summary.push(`Status: ${riskStatus}`);
       if (riskCategory) summary.push(`Category: ${riskCategory}`);
@@ -182,7 +207,7 @@ export default function ReportsPageContent() {
       if (meetingType) summary.push(`Type: ${meetingType}`);
     }
     return summary;
-  }, [activeType, isFilterActive, search, riskStatus, riskCategory, highPriorityOnly, actionItemStatus, overdueOnly, meetingStatus, meetingType]);
+  }, [activeType, isFilterActive, search, dateFrom, dateTo, riskStatus, riskCategory, highPriorityOnly, actionItemStatus, overdueOnly, meetingStatus, meetingType]);
 
   type ActiveItem = Risk | ActionItem | Meeting;
   const { items, columns, getId }: { items: ActiveItem[]; columns: ReportColumn<ActiveItem>[]; getId: (item: ActiveItem) => string } =
@@ -280,6 +305,14 @@ export default function ReportsPageContent() {
               <Dropdown options={MEETING_TYPE_OPTIONS} value={meetingType} onChange={setMeetingType} size="md" className="w-full sm:w-auto min-w-[150px] bg-white" />
             </>
           )}
+          <div className="flex items-center gap-1.5">
+            <span className="text-sm text-gray-500 whitespace-nowrap">
+              {activeType === 'risk' ? 'Created' : activeType === 'actionItem' ? 'Implementation date' : 'Meeting date'}:
+            </span>
+            <InputField type="date" value={dateFrom} onChange={setDateFrom} size="md" className="bg-white" />
+            <span className="text-sm text-gray-400">to</span>
+            <InputField type="date" value={dateTo} onChange={setDateTo} size="md" className="bg-white" />
+          </div>
           <div className="relative flex-1 min-w-[200px] w-full sm:w-auto">
             <InputField placeholder={`Search ${REPORT_ENTITY_LABELS[activeType].plural.toLowerCase()}...`} value={search} onChange={setSearch} size="md" className="w-full bg-white" />
           </div>
