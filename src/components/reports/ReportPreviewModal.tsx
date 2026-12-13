@@ -57,29 +57,31 @@ export default function ReportPreviewModal<T>({ isOpen, onClose, model }: Report
           )}
         </div>
 
-        <div className="border border-gray-200 rounded-xl overflow-hidden max-h-[320px] overflow-y-auto">
-          <table className="min-w-full text-sm">
-            <thead className="bg-gray-50 sticky top-0">
-              <tr>
-                {model.columns.map((column) => (
-                  <th key={column.key} className="px-3 py-2 text-left font-semibold text-gray-700 whitespace-nowrap">
-                    {column.label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {model.items.map((item, index) => (
-                <tr key={index} className="border-t border-gray-100">
+        <div className="border border-gray-200 rounded-xl overflow-hidden">
+          <div className="max-h-[320px] overflow-auto">
+            <table className="min-w-full text-sm">
+              <thead className="bg-gray-50 sticky top-0 z-10">
+                <tr>
                   {model.columns.map((column) => (
-                    <td key={column.key} className="px-3 py-2 text-gray-700 max-w-[220px] truncate" title={column.value(item)}>
-                      {column.value(item) || '—'}
-                    </td>
+                    <th key={column.key} className="px-3 py-2 text-left font-semibold text-gray-700 whitespace-nowrap">
+                      {column.label}
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {model.items.map((item, index) => (
+                  <tr key={index} className="border-t border-gray-100">
+                    {model.columns.map((column) => (
+                      <td key={column.key} className="px-3 py-2 text-gray-700 max-w-[220px] truncate" title={column.value(item)}>
+                        {column.value(item) || '—'}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <div className="flex flex-col sm:flex-row gap-2 justify-end pt-2 border-t border-gray-100">
