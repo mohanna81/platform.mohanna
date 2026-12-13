@@ -327,6 +327,16 @@ function ActionItemsContent() {
   }, []);
 
   const [activeTab, setActiveTab] = useState("All Actions");
+
+  // Deep link from the dashboard's "Overdue Action Items" card
+  // (/action-items?filter=overdue) -- overdue items are surfaced under the
+  // "At Risk" tab (shouldBeAtRisk/isOverdue above bump their status to "At
+  // Risk" client-side), so that's the tab this filter should land on.
+  React.useEffect(() => {
+    if (searchParams.get('filter') === 'overdue') {
+      setActiveTab('At Risk');
+    }
+  }, [searchParams]);
   const [search, setSearch] = useState("");
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [consortiumOptions, setConsortiumOptions] = useState<{ value: string; label: string }[]>([]);
