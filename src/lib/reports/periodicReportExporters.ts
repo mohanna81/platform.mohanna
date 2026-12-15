@@ -70,30 +70,35 @@ function buildSummarySheet(model: PeriodicReportModel): XLSX.WorkSheet {
   return sheet;
 }
 
+/** Mirrors the PDF's "no empty tables" rule -- a sheet with zero rows (and
+ *  so no inferable headers) never gets appended at all. */
+function appendSheetIfNonEmpty(workbook: XLSX.WorkBook, rows: Record<string, string | number>[], sheetName: string) {
+  if (rows.length === 0) return;
+  XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(rows), sheetName);
+}
+
 export function exportPeriodicReportToExcel(model: PeriodicReportModel) {
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, buildSummarySheet(model), 'Summary');
-  XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(riskRows(model.riskStatus.critical.rows)), 'Critical Risks');
-  XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(riskRows(model.riskStatus.closedSection.rows)), 'Closed Risks');
-  XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(riskRows(model.riskStatus.triggeredSection.rows)), 'Triggered Risks');
-  XLSX.utils.book_append_sheet(
+  appendSheetIfNonEmpty(workbook, riskRows(model.riskStatus.critical.rows), 'Critical Risks');
+  appendSheetIfNonEmpty(workbook, riskRows(model.riskStatus.closedSection.rows), 'Closed Risks');
+  appendSheetIfNonEmpty(workbook, riskRows(model.riskStatus.triggeredSection.rows), 'Triggered Risks');
+  appendSheetIfNonEmpty(
     workbook,
-    XLSX.utils.json_to_sheet(model.meetings.rows.map((m) => ({ Date: m.date || '', 'Meeting Title': m.title, 'Invited Organizations': m.invitedOrganizations.join(', ') }))),
+    model.meetings.rows.map((m) => ({ Date: m.date || '', 'Meeting Title': m.title, 'Invited Organizations': m.invitedOrganizations.join(', ') })),
     'Meetings',
   );
-  XLSX.utils.book_append_sheet(
+  appendSheetIfNonEmpty(
     workbook,
-    XLSX.utils.json_to_sheet(model.actionItems.rows.map((a) => ({ 'Action Item': a.title, 'Responsible Organization(s)': (a.responsibleOrganizations || []).join(', ') || 'Not assigned', Status: a.status }))),
+    model.actionItems.rows.map((a) => ({ 'Action Item': a.title, 'Responsible Organization(s)': (a.responsibleOrganizations || []).join(', ') || 'Not assigned', Status: a.status })),
     'Action Items',
   );
-  if (model.register.openRows.length > 0 || model.register.closedRows.length > 0) {
-    XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(registerRows(model.register.openRows)), 'Register - Open');
-    XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(registerRows(model.register.closedRows)), 'Register - Closed');
-  }
+  appendSheetIfNonEmpty(workbook, registerRows(model.register.openRows), 'Register - Open');
+  appendSheetIfNonEmpty(workbook, registerRows(model.register.closedRows), 'Register - Closed');
   if (model.annexB.included) {
-    XLSX.utils.book_append_sheet(
+    appendSheetIfNonEmpty(
       workbook,
-      XLSX.utils.json_to_sheet(model.annexB.meetings.map((m) => ({ Date: m.date || '', Title: m.title, Agenda: m.agenda || '', Minutes: m.minutes || '' }))),
+      model.annexB.meetings.map((m) => ({ Date: m.date || '', Title: m.title, Agenda: m.agenda || '', Minutes: m.minutes || '' })),
       'Meeting Minutes',
     );
   }
