@@ -1,0 +1,215 @@
+import React from 'react';
+import { Document, Page, View, Text, Image, StyleSheet } from '@react-pdf/renderer';
+import { PeriodicReportModel, PeriodicReportRegisterRow } from '@/lib/api/services/periodicReport';
+
+const TEAL = '#2a9d8f';
+const PEACH = '#FBBF77';
+const DARK = '#0b1320';
+const BORDER = '#E5E7EB';
+
+const styles = StyleSheet.create({
+  page: { paddingTop: 90, paddingBottom: 50, paddingHorizontal: 36, fontSize: 9, color: DARK, fontFamily: 'Helvetica' },
+  header: {
+    position: 'absolute', top: 0, left: 0, right: 0,
+    paddingHorizontal: 36, paddingTop: 24, paddingBottom: 14,
+    borderBottomWidth: 2, borderBottomColor: TEAL,
+  },
+  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  logo: { width: 110, height: 38, objectFit: 'contain' },
+  titleBlock: { alignItems: 'flex-end' },
+  reportTitle: { fontSize: 15, fontFamily: 'Helvetica-Bold', color: DARK },
+  reportSubtitle: { fontSize: 9, color: '#374151', marginTop: 2 },
+  footer: {
+    position: 'absolute', bottom: 0, left: 0, right: 0,
+    paddingHorizontal: 36, paddingVertical: 10,
+    borderTopWidth: 1, borderTopColor: BORDER,
+    flexDirection: 'row', justifyContent: 'space-between',
+  },
+  footerText: { fontSize: 8, color: '#9CA3AF' },
+  sectionTitle: { fontSize: 12, fontFamily: 'Helvetica-Bold', color: TEAL, marginTop: 16, marginBottom: 6 },
+  subTitle: { fontSize: 10, fontFamily: 'Helvetica-Bold', color: DARK, marginTop: 8, marginBottom: 4 },
+  paragraph: { fontSize: 9, color: '#374151', lineHeight: 1.4, marginBottom: 4 },
+  note: { fontSize: 8, color: '#6B7280', marginBottom: 4 },
+  table: { borderWidth: 1, borderColor: BORDER, borderRadius: 3, marginBottom: 6 },
+  tableHeaderRow: { flexDirection: 'row', backgroundColor: '#F5FAF9', borderBottomWidth: 1, borderBottomColor: BORDER },
+  tableRow: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: BORDER },
+  tableRowAlt: { backgroundColor: '#FAFAFA' },
+  th: { fontSize: 8, fontFamily: 'Helvetica-Bold', color: DARK, padding: 4 },
+  td: { fontSize: 8, color: '#374151', padding: 4 },
+});
+
+function Header({ model }: { model: PeriodicReportModel }) {
+  return (
+    <View style={styles.header} fixed>
+      <View style={styles.headerRow}>
+        {/* eslint-disable-next-line jsx-a11y/alt-text */}
+        <Image style={styles.logo} src="/Images/logo.png" />
+        <View style={styles.titleBlock}>
+          <Text style={styles.reportTitle}>Periodic Risk Sharing Report</Text>
+          <Text style={styles.reportSubtitle}>{model.consortium.name}</Text>
+          <Text style={styles.reportSubtitle}>Reporting period: {model.period.startDate} to {model.period.endDate}</Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function Footer() {
+  return (
+    <View style={styles.footer} fixed>
+      <Text style={styles.footerText}>Risk Sharing Platform</Text>
+      <Text style={styles.footerText} render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`} />
+    </View>
+  );
+}
+
+function Table({ headers, widths, rows }: { headers: string[]; widths: number[]; rows: string[][] }) {
+  if (rows.length === 0) return null;
+  return (
+    <View style={styles.table} wrap>
+      <View style={styles.tableHeaderRow} fixed>
+        {headers.map((h, i) => (
+          <Text key={h} style={[styles.th, { flexBasis: `${widths[i]}%` }]}>{h}</Text>
+        ))}
+      </View>
+      {rows.map((row, index) => (
+        <View key={index} style={index % 2 === 1 ? [styles.tableRow, styles.tableRowAlt] : styles.tableRow} wrap={false}>
+          {row.map((cell, i) => (
+            <Text key={i} style={[styles.td, { flexBasis: `${widths[i]}%` }]}>{cell || '—'}</Text>
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function registerRowToCells(r: PeriodicReportRegisterRow): string[] {
+  const flags = [r.isCriticalNow ? 'Critical' : null, r.isTriggeredAsOf ? 'Triggered' : null].filter(Boolean).join(', ');
+  const statusLine = r.statusAsOf === 'Closed' && r.mitigationSuccess
+    ? `Closed\n${r.mitigationSuccess} star${r.mitigationSuccess === 1 ? '' : 's'}`
+    : r.statusAsOf;
+  return [
+    r.code ? `${r.title} (${r.code})` : r.title,
+    `${r.likelihood} x ${r.severity} = ${r.score}`,
+    statusLine,
+    flags || '—',
+    `${r.mitigation.text}\n${r.mitigation.stageText || ''}`,
+  ];
+}
+
+function RegisterTable({ title, rows }: { title: string; rows: PeriodicReportRegisterRow[] }) {
+  if (rows.length === 0) return null;
+  return (
+    <View>
+      <Text style={styles.subTitle}>{title}</Text>
+      <Table
+        headers={['Risk', 'Likelihood x Impact', 'Status', 'Flags', 'Mitigation and Assignments']}
+        widths={[28, 14, 14, 14, 30]}
+        rows={rows.map(registerRowToCells)}
+      />
+    </View>
+  );
+}
+
+export default function PeriodicReportDocument({ model }: { model: PeriodicReportModel }) {
+  const registerInline = model.register.placement === 'inline';
+  const registerIsAnnex = model.register.placement === 'annex';
+
+  return (
+    <Document title={`${model.consortium.name} Periodic Risk Sharing Report`} author="Risk Sharing Platform">
+      <Page size="A4" style={styles.page} wrap>
+        <Header model={model} />
+
+        <Text style={styles.sectionTitle}>About the Consortium</Text>
+        <Text style={styles.paragraph}>{model.aboutConsortium.sentence}</Text>
+        {model.aboutConsortium.description && <Text style={styles.paragraph}>{model.aboutConsortium.description}</Text>}
+
+        <Text style={styles.sectionTitle}>Consortium Risk Status</Text>
+        <Text style={styles.paragraph}>{model.riskStatus.opening}</Text>
+
+        <Text style={styles.subTitle}>Critical Risks</Text>
+        <Text style={styles.paragraph}>{model.riskStatus.critical.sentence}</Text>
+        <Table
+          headers={['Risk', 'Category', 'Score', 'Status']}
+          widths={[40, 22, 14, 24]}
+          rows={model.riskStatus.critical.rows.map((r) => [r.code ? `${r.title} (${r.code})` : r.title, r.category || '—', String(r.score), r.statusAsOf])}
+        />
+        {model.riskStatus.critical.tableNote && <Text style={styles.note}>{model.riskStatus.critical.tableNote}</Text>}
+        {model.riskStatus.critical.pointer && <Text style={styles.note}>{model.riskStatus.critical.pointer}</Text>}
+
+        <Text style={styles.subTitle}>Closed Risks</Text>
+        <Text style={styles.paragraph}>{model.riskStatus.closedSection.sentence}</Text>
+        <Table
+          headers={['Risk', 'Closed Date', 'Status / Mitigation Success']}
+          widths={[46, 24, 30]}
+          rows={model.riskStatus.closedSection.rows.map((r) => [
+            r.code ? `${r.title} (${r.code})` : r.title,
+            r.closedAt || '—',
+            r.mitigationSuccess ? `Closed\n${r.mitigationSuccess} star${r.mitigationSuccess === 1 ? '' : 's'}` : 'Closed',
+          ])}
+        />
+        {model.riskStatus.closedSection.tableNote && <Text style={styles.note}>{model.riskStatus.closedSection.tableNote}</Text>}
+        {model.riskStatus.closedSection.pointer && <Text style={styles.note}>{model.riskStatus.closedSection.pointer}</Text>}
+
+        <Text style={styles.subTitle}>Triggered Risks</Text>
+        <Text style={styles.paragraph}>{model.riskStatus.triggeredSection.sentence}</Text>
+        <Table
+          headers={['Risk', 'Trigger Date']}
+          widths={[70, 30]}
+          rows={model.riskStatus.triggeredSection.rows.map((r) => [r.code ? `${r.title} (${r.code})` : r.title, r.triggeredAt || ''])}
+        />
+
+        <Text style={styles.sectionTitle}>Mitigation and Shared Responsibilities</Text>
+        <Text style={styles.paragraph}>{model.mitigation.sentence}</Text>
+        {model.mitigation.sharingSentence && <Text style={styles.paragraph}>{model.mitigation.sharingSentence}</Text>}
+
+        <Text style={styles.sectionTitle}>Consortium Meetings</Text>
+        <Text style={styles.paragraph}>{model.meetings.sentence}</Text>
+        <Table
+          headers={['Date', 'Meeting Title', 'Invited Organizations']}
+          widths={[18, 32, 50]}
+          rows={model.meetings.rows.map((m) => [m.date || '—', m.title, m.invitedOrganizations.join(', ')])}
+        />
+
+        <Text style={styles.sectionTitle}>Action Item Status and Full List</Text>
+        <Text style={styles.paragraph}>{model.actionItems.sentence}</Text>
+        <Table
+          headers={['Action Item', 'Responsible Organization(s)', 'Status']}
+          widths={[42, 38, 20]}
+          rows={model.actionItems.rows.map((a) => [a.title, (a.responsibleOrganizations || []).join(', ') || 'Not assigned', a.status])}
+        />
+
+        {registerInline && (
+          <View>
+            <Text style={styles.sectionTitle}>Shared Risk Register</Text>
+            <RegisterTable title="Open Risks" rows={model.register.openRows} />
+            <RegisterTable title="Closed Risks" rows={model.register.closedRows} />
+          </View>
+        )}
+
+        {registerIsAnnex && (
+          <View break>
+            <Text style={styles.sectionTitle}>Annex A. Shared Risk Register</Text>
+            <RegisterTable title="Open Risks" rows={model.register.openRows} />
+            <RegisterTable title="Closed Risks" rows={model.register.closedRows} />
+          </View>
+        )}
+
+        {model.annexB.included && (
+          <View break>
+            <Text style={styles.sectionTitle}>{model.annexB.label}</Text>
+            {model.annexB.meetings.map((m) => (
+              <View key={m.id} wrap={false} style={{ marginBottom: 10 }}>
+                <Text style={styles.subTitle}>{m.date ? `${m.date} -- ${m.title}` : m.title}</Text>
+                {m.agenda && <Text style={styles.paragraph}>Agenda: {m.agenda}</Text>}
+                {m.minutes && <Text style={styles.paragraph}>Minutes: {m.minutes}</Text>}
+              </View>
+            ))}
+          </View>
+        )}
+
+        <Footer />
+      </Page>
+    </Document>
+  );
+}

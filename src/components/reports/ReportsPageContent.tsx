@@ -8,12 +8,14 @@ import RotatingMessageLoader from '@/components/common/RotatingMessageLoader';
 import ReportResultsTable from './ReportResultsTable';
 import ReportPreviewModal from './ReportPreviewModal';
 import ConsortiumReportPreviewModal from './ConsortiumReportPreviewModal';
+import PeriodicReportPreviewModal from './PeriodicReportPreviewModal';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { useConsortium } from '@/lib/context/ConsortiumContext';
 import { showToast } from '@/lib/utils/toast';
 import { Risk } from '@/lib/api/services/risks';
 import { ActionItem } from '@/lib/api/services/actionitems';
 import { Meeting } from '@/lib/api/services/meetings';
+import { periodicReportService, PeriodicReportModel } from '@/lib/api/services/periodicReport';
 import { ReportEntityType, ReportModel, ReportColumn, REPORT_ENTITY_LABELS } from '@/lib/reports/types';
 import { fetchFacilitatorRisks, riskHighPriority } from '@/lib/reports/riskData';
 import { fetchFacilitatorActionItems, isActionItemOverdue } from '@/lib/reports/actionItemData';
@@ -22,13 +24,14 @@ import { RISK_COLUMNS, ACTION_ITEM_COLUMNS, MEETING_COLUMNS } from '@/lib/report
 import { buildConsortiumReportModel, ConsortiumReportModel } from '@/lib/reports/consortiumReport';
 import { buildStats, composeBriefing, buildStatTiles } from '@/lib/reports/briefing';
 
-type Tab = ReportEntityType | 'consortium';
+type Tab = ReportEntityType | 'consortium' | 'periodic';
 
 const TAB_OPTIONS: { value: Tab; label: string }[] = [
   { value: 'risk', label: 'Risks' },
   { value: 'actionItem', label: 'Action Items' },
   { value: 'meeting', label: 'Meetings' },
   { value: 'consortium', label: 'Consortium' },
+  { value: 'periodic', label: 'Periodic Risk Sharing' },
 ];
 
 const RISK_STATUS_OPTIONS = [
@@ -81,6 +84,10 @@ export default function ReportsPageContent() {
   const [selectedConsortiumId, setSelectedConsortiumId] = useState('');
   const [consortiumPreviewModel, setConsortiumPreviewModel] = useState<ConsortiumReportModel | null>(null);
   const [consortiumPreviewOpen, setConsortiumPreviewOpen] = useState(false);
+
+  const [periodicGenerating, setPeriodicGenerating] = useState(false);
+  const [periodicPreviewModel, setPeriodicPreviewModel] = useState<PeriodicReportModel | null>(null);
+  const [periodicPreviewOpen, setPeriodicPreviewOpen] = useState(false);
 
   const consortiumOptions = useMemo(
     () => [
@@ -253,7 +260,7 @@ export default function ReportsPageContent() {
   const handleClearSelection = () => setSelectedIds(new Set());
 
   const handleGenerateReport = () => {
-    if (activeTab === 'consortium') return;
+    if (activeTab === 'consortium' || activeTab === 'periodic') return;
     const selectedItems = items.filter((item) => selectedIds.has(getId(item)));
     if (selectedItems.length === 0) {
       showToast.error('Select at least one record to generate a report');
@@ -292,6 +299,36 @@ export default function ReportsPageContent() {
     });
     setConsortiumPreviewModel(model);
     setConsortiumPreviewOpen(true);
+  };
+
+  const handleGeneratePeriodicReport = async () => {
+    if (!selectedConsortiumId) {
+      showToast.error('Select a consortium first');
+      return;
+    }
+    if (!dateFrom || !dateTo) {
+      showToast.error('Select both a start and end date');
+      return;
+    }
+    setPeriodicGenerating(true);
+    try {
+      const response = await periodicReportService.generate({
+        consortiumId: selectedConsortiumId,
+        startDate: dateFrom,
+        endDate: dateTo,
+      });
+      if (!response.success || !response.data?.data) {
+        showToast.error(response.error || 'Failed to generate the periodic report');
+        return;
+      }
+      setPeriodicPreviewModel(response.data.data);
+      setPeriodicPreviewOpen(true);
+    } catch (error) {
+      console.error('Error generating periodic report:', error);
+      showToast.error('Failed to generate the periodic report');
+    } finally {
+      setPeriodicGenerating(false);
+    }
   };
 
   return (
@@ -353,6 +390,39 @@ export default function ReportsPageContent() {
             <div className="flex justify-end mt-4">
               <Button variant="primary" onClick={handleGenerateConsortiumReport} disabled={!selectedConsortiumId || loading}>
                 Generate Consortium Report
+              </Button>
+            </div>
+          </>
+        ) : activeTab === 'periodic' ? (
+          <>
+            <p className="text-sm text-gray-500 -mt-3 mb-4">
+              A donor-ready report for one consortium over a date range: risk status, mitigation progress, meetings, and action items as of the period you choose.
+            </p>
+            <div className="flex flex-wrap items-center gap-2.5 bg-white border border-gray-200 rounded-xl shadow-sm p-3 mb-6 w-full">
+              <Dropdown
+                options={consortiumOptions}
+                value={selectedConsortiumId}
+                onChange={setSelectedConsortiumId}
+                size="md"
+                searchable
+                className="w-full sm:w-auto min-w-[220px] bg-white"
+              />
+              <div className="flex items-center gap-1.5">
+                <span className="text-sm text-gray-500 whitespace-nowrap">Reporting period:</span>
+                <InputField type="date" value={dateFrom} onChange={setDateFrom} size="md" className="bg-white" />
+                <span className="text-sm text-gray-400">to</span>
+                <InputField type="date" value={dateTo} onChange={setDateTo} size="md" className="bg-white" />
+              </div>
+            </div>
+
+            <div className="flex justify-end mt-4">
+              <Button
+                variant="primary"
+                loading={periodicGenerating}
+                onClick={handleGeneratePeriodicReport}
+                disabled={!selectedConsortiumId || !dateFrom || !dateTo || periodicGenerating}
+              >
+                Generate Periodic Report
               </Button>
             </div>
           </>
@@ -430,6 +500,11 @@ export default function ReportsPageContent() {
           isOpen={consortiumPreviewOpen}
           onClose={() => setConsortiumPreviewOpen(false)}
           model={consortiumPreviewModel}
+        />
+        <PeriodicReportPreviewModal
+          isOpen={periodicPreviewOpen}
+          onClose={() => setPeriodicPreviewOpen(false)}
+          model={periodicPreviewModel}
         />
       </div>
     </Layout>
