@@ -15,17 +15,31 @@ const DARK = '#0b1320';
 const BORDER = '#E5E7EB';
 
 const styles = StyleSheet.create({
-  page: { paddingTop: 90, paddingBottom: 50, paddingHorizontal: 36, fontSize: 9, color: DARK, fontFamily: 'Helvetica' },
-  header: {
-    position: 'absolute', top: 0, left: 0, right: 0,
-    paddingHorizontal: 36, paddingTop: 24, paddingBottom: 14,
+  // Helvetica (react-pdf built-in): Source Sans 3 is not available in the
+  // local PDF font setup, and registering it would be a global Font.register.
+  page: { paddingTop: 56, paddingBottom: 50, paddingHorizontal: 36, fontSize: 9, color: DARK, fontFamily: 'Helvetica' },
+  // Page one header (in flow, so it starts at the page's top margin).
+  firstHeader: {
+    flexDirection: 'row', alignItems: 'flex-start',
+    paddingBottom: 12, marginBottom: 4,
     borderBottomWidth: 2, borderBottomColor: TEAL,
   },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  logo: { width: 110, height: 38, objectFit: 'contain' },
-  titleBlock: { alignItems: 'flex-end' },
-  reportTitle: { fontSize: 15, fontFamily: 'Helvetica-Bold', color: DARK },
-  reportSubtitle: { fontSize: 9, color: '#374151', marginTop: 2 },
+  firstHeaderText: { flexGrow: 1, flexShrink: 1, paddingRight: 18 },
+  // Fixed slot for the logo; 2000x1116 source -> 97x54 keeps its ratio.
+  logoSlot: { width: 97, flexShrink: 0, alignItems: 'flex-end' },
+  logo: { width: 97, height: 54, objectFit: 'contain' },
+  reportTitle: { fontSize: 18, fontFamily: 'Helvetica-Bold', color: DARK, lineHeight: 1.2 },
+  reportSubtitle: { fontSize: 11, fontFamily: 'Helvetica-Bold', color: '#374151', marginTop: 4, lineHeight: 1.3 },
+  reportPeriod: { fontSize: 9.5, color: '#4B5563', marginTop: 2 },
+  // Pages two onward.
+  runningHeader: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 36, paddingTop: 20 },
+  runningHeaderRow: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end',
+    paddingBottom: 5, borderBottomWidth: 1, borderBottomColor: TEAL,
+  },
+  runningTitle: { fontSize: 8, fontFamily: 'Helvetica-Bold', color: DARK, flexShrink: 0, paddingRight: 12 },
+  // flexBasis 0 lets a long consortium name wrap instead of running off the page.
+  runningMeta: { fontSize: 8, color: '#6B7280', flexGrow: 1, flexShrink: 1, flexBasis: 0, textAlign: 'right' },
   footer: {
     position: 'absolute', bottom: 0, left: 0, right: 0,
     paddingHorizontal: 36, paddingVertical: 10,
@@ -46,19 +60,40 @@ const styles = StyleSheet.create({
   td: { fontSize: 8, color: '#374151', padding: 4 },
 });
 
-function Header({ model }: { model: PeriodicReportModel }) {
+/** Page one only: title, consortium and period flush with the body's left
+ *  margin; the logo sits top right in its own fixed-width slot so a long
+ *  consortium name wraps inside the title column and never reaches it. */
+function FirstPageHeader({ model }: { model: PeriodicReportModel }) {
   return (
-    <View style={styles.header} fixed>
-      <View style={styles.headerRow}>
+    <View style={styles.firstHeader}>
+      <View style={styles.firstHeaderText}>
+        <Text style={styles.reportTitle}>Periodic Risk Sharing Report</Text>
+        <Text style={styles.reportSubtitle}>{model.consortium.name}</Text>
+        <Text style={styles.reportPeriod}>Reporting period: {model.period.startDate} to {model.period.endDate}</Text>
+      </View>
+      <View style={styles.logoSlot}>
         {/* eslint-disable-next-line jsx-a11y/alt-text */}
         <Image style={styles.logo} src="/Images/logo.png" />
-        <View style={styles.titleBlock}>
-          <Text style={styles.reportTitle}>Periodic Risk Sharing Report</Text>
-          <Text style={styles.reportSubtitle}>{model.consortium.name}</Text>
-          <Text style={styles.reportSubtitle}>Reporting period: {model.period.startDate} to {model.period.endDate}</Text>
-        </View>
       </View>
     </View>
+  );
+}
+
+/** Pages two onward: a compact single-line running header. */
+function RunningHeader({ model }: { model: PeriodicReportModel }) {
+  return (
+    <View
+      style={styles.runningHeader}
+      fixed
+      render={({ pageNumber }) => (pageNumber > 1 ? (
+        <View style={styles.runningHeaderRow}>
+          <Text style={styles.runningTitle}>Periodic Risk Sharing Report</Text>
+          <Text style={styles.runningMeta}>
+            {model.consortium.name} | {model.period.startDate} to {model.period.endDate}
+          </Text>
+        </View>
+      ) : null)}
+    />
   );
 }
 
@@ -126,7 +161,8 @@ export default function PeriodicReportDocument({ model }: { model: PeriodicRepor
   return (
     <Document title={`${model.consortium.name} Periodic Risk Sharing Report`} author="Risk Sharing Platform">
       <Page size="A4" style={styles.page} wrap>
-        <Header model={model} />
+        <RunningHeader model={model} />
+        <FirstPageHeader model={model} />
 
         <Text style={styles.sectionTitle}>About the Consortium</Text>
         <Text style={styles.paragraph}>
