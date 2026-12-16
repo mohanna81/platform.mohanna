@@ -11,6 +11,7 @@ import {
   formatResponsibleOrganizations,
 } from '@/lib/api/services/periodicReport';
 import { exportPeriodicReportToPdf } from '@/lib/reports/exportPeriodicReportToPdf';
+import { exportPeriodicReportToDocx } from '@/lib/reports/exportPeriodicReportToDocx';
 import { exportPeriodicReportToExcel, exportPeriodicReportToCsv } from '@/lib/reports/periodicReportExporters';
 import { showToast } from '@/lib/utils/toast';
 
@@ -75,19 +76,20 @@ function RegisterMiniTable({ rows }: { rows: PeriodicReportRegisterRow[] }) {
 }
 
 export default function PeriodicReportPreviewModal({ isOpen, onClose, model }: PeriodicReportPreviewModalProps) {
-  const [downloading, setDownloading] = useState<'pdf' | 'excel' | 'csv' | null>(null);
+  const [downloading, setDownloading] = useState<'pdf' | 'word' | 'excel' | 'csv' | null>(null);
 
   if (!model) return null;
 
-  const handleDownload = async (format: 'pdf' | 'excel' | 'csv') => {
+  const handleDownload = async (format: 'pdf' | 'word' | 'excel' | 'csv') => {
     setDownloading(format);
     try {
       if (format === 'pdf') await exportPeriodicReportToPdf(model);
+      else if (format === 'word') await exportPeriodicReportToDocx(model);
       else if (format === 'excel') exportPeriodicReportToExcel(model);
       else exportPeriodicReportToCsv(model);
     } catch (error) {
       console.error(`Error exporting ${format} periodic report:`, error);
-      showToast.error(`Failed to generate the ${format.toUpperCase()} file`);
+      showToast.error(`Failed to generate the ${format === 'word' ? 'Word' : format.toUpperCase()} file`);
     } finally {
       setDownloading(null);
     }
@@ -285,6 +287,9 @@ export default function PeriodicReportPreviewModal({ isOpen, onClose, model }: P
           </Button>
           <Button variant="outline" loading={downloading === 'excel'} disabled={!!downloading} onClick={() => handleDownload('excel')}>
             Download Excel
+          </Button>
+          <Button variant="outline" loading={downloading === 'word'} disabled={!!downloading} onClick={() => handleDownload('word')}>
+            Download Word
           </Button>
           <Button variant="primary" loading={downloading === 'pdf'} disabled={!!downloading} onClick={() => handleDownload('pdf')}>
             Download PDF
