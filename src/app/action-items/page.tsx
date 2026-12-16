@@ -823,6 +823,8 @@ function ActionItemsContent() {
                     : String(item.consortium || '')}
                 description={item.description}
                 implementationDate={formatDate(item.implementationDate)}
+                // UTC calendar day, the same date the Periodic Risk Sharing Report shows.
+                createdDate={item.createdAt ? item.createdAt.slice(0, 10) : undefined}
                 relatedRisk={(() => {
                   if (typeof item.relatedRisk === 'object' && item.relatedRisk !== null) {
                     // Check if it has a title property (which is the correct property for risks)

@@ -22,6 +22,8 @@ interface ActionItemCardProps {
   consortium: string;
   description: string;
   implementationDate: string;
+  // When the action was created (YYYY-MM-DD); omitted if unknown.
+  createdDate?: string;
   actionItemId: string;
   daysRemaining?: number;
   commentCount?: number;
@@ -57,6 +59,7 @@ const ActionItemCard: React.FC<ActionItemCardProps> = ({
   consortium,
   description,
   implementationDate,
+  createdDate,
   actionItemId,
   daysRemaining,
   commentCount: initialCommentCount = 0,
@@ -663,7 +666,13 @@ const ActionItemCard: React.FC<ActionItemCardProps> = ({
 
       <div className="flex items-center gap-2 text-[#7b849b] mb-4 text-sm sm:text-base flex-wrap">
         <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-        Implementation date: {implementationDate}
+        {createdDate && (
+          <>
+            <span>Created: {createdDate}</span>
+            <span aria-hidden="true">·</span>
+          </>
+        )}
+        <span>Implementation date: {implementationDate}</span>
       </div>
       <div className="flex justify-end mt-4 gap-2">
         {onEdit && (
