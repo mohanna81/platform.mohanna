@@ -1,6 +1,6 @@
 import React from 'react';
 import { Document, Page, View, Text, Image, StyleSheet } from '@react-pdf/renderer';
-import { PeriodicReportModel, PeriodicReportRegisterRow } from '@/lib/api/services/periodicReport';
+import { PeriodicReportModel, PeriodicReportRegisterRow, formatPartner } from '@/lib/api/services/periodicReport';
 
 const TEAL = '#2a9d8f';
 const PEACH = '#FBBF77';
@@ -30,6 +30,7 @@ const styles = StyleSheet.create({
   subTitle: { fontSize: 10, fontFamily: 'Helvetica-Bold', color: DARK, marginTop: 8, marginBottom: 4 },
   paragraph: { fontSize: 9, color: '#374151', lineHeight: 1.4, marginBottom: 4 },
   note: { fontSize: 8, color: '#6B7280', marginBottom: 4 },
+  listItem: { fontSize: 9, color: '#374151', lineHeight: 1.4, marginLeft: 8 },
   table: { borderWidth: 1, borderColor: BORDER, borderRadius: 3, marginBottom: 6 },
   tableHeaderRow: { flexDirection: 'row', backgroundColor: '#F5FAF9', borderBottomWidth: 1, borderBottomColor: BORDER },
   tableRow: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: BORDER },
@@ -122,6 +123,13 @@ export default function PeriodicReportDocument({ model }: { model: PeriodicRepor
 
         <Text style={styles.sectionTitle}>About the Consortium</Text>
         <Text style={styles.paragraph}>{model.aboutConsortium.sentence}</Text>
+        {model.aboutConsortium.organizations.length > 1 && (
+          <View style={{ marginBottom: 4 }}>
+            {model.aboutConsortium.organizations.map((org) => (
+              <Text key={org.id} style={styles.listItem}>• {formatPartner(org)}</Text>
+            ))}
+          </View>
+        )}
         {model.aboutConsortium.description && <Text style={styles.paragraph}>{model.aboutConsortium.description}</Text>}
 
         <Text style={styles.sectionTitle}>Consortium Risk Status</Text>

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import Modal from '@/components/common/Modal';
 import Button from '@/components/common/Button';
-import { PeriodicReportModel, PeriodicReportRegisterRow, PeriodicReportRiskRow } from '@/lib/api/services/periodicReport';
+import { PeriodicReportModel, PeriodicReportRegisterRow, PeriodicReportRiskRow, formatPartner } from '@/lib/api/services/periodicReport';
 import { exportPeriodicReportToPdf } from '@/lib/reports/exportPeriodicReportToPdf';
 import { exportPeriodicReportToExcel, exportPeriodicReportToCsv } from '@/lib/reports/periodicReportExporters';
 import { showToast } from '@/lib/utils/toast';
@@ -96,6 +96,13 @@ export default function PeriodicReportPreviewModal({ isOpen, onClose, model }: P
         <div>
           <h4 className="text-sm font-semibold text-[#0b1320] mb-1.5">About the Consortium</h4>
           <p className="text-sm text-gray-700">{model.aboutConsortium.sentence}</p>
+          {model.aboutConsortium.organizations.length > 1 && (
+            <ul className="list-disc pl-5 mt-1 text-sm text-gray-700">
+              {model.aboutConsortium.organizations.map((org) => (
+                <li key={org.id}>{formatPartner(org)}</li>
+              ))}
+            </ul>
+          )}
           {model.aboutConsortium.description && <p className="text-sm text-gray-500 mt-1">{model.aboutConsortium.description}</p>}
         </div>
 

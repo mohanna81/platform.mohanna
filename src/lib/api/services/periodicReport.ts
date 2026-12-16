@@ -89,6 +89,11 @@ export interface PeriodicReportModel {
   internalNotes: string[];
 }
 
+/** "Name (Type)", or just the name when no type was recorded. */
+export function formatPartner(org: { name: string; organizationType: string | null }): string {
+  return org.organizationType ? `${org.name} (${org.organizationType})` : org.name;
+}
+
 export interface GeneratePeriodicReportRequest {
   consortiumId: string;
   startDate: string;

@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx';
-import { PeriodicReportModel, PeriodicReportRegisterRow, PeriodicReportRiskRow } from '@/lib/api/services/periodicReport';
+import { PeriodicReportModel, PeriodicReportRegisterRow, PeriodicReportRiskRow, formatPartner } from '@/lib/api/services/periodicReport';
 
 function downloadBlob(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob);
@@ -48,6 +48,9 @@ function buildSummarySheet(model: PeriodicReportModel): XLSX.WorkSheet {
     [],
     ['About the Consortium'],
     [model.aboutConsortium.sentence],
+    ...(model.aboutConsortium.organizations.length > 1
+      ? model.aboutConsortium.organizations.map((org) => [`- ${formatPartner(org)}`])
+      : []),
     [],
     ['Consortium Risk Status'],
     [model.riskStatus.opening],
