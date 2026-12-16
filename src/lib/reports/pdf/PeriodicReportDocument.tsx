@@ -1,6 +1,13 @@
 import React from 'react';
 import { Document, Page, View, Text, Image, StyleSheet } from '@react-pdf/renderer';
-import { PeriodicReportModel, PeriodicReportRegisterRow, formatPartner } from '@/lib/api/services/periodicReport';
+import {
+  PeriodicReportModel,
+  PeriodicReportRegisterRow,
+  formatPartner,
+  formatTriggerDates,
+  formatInvitedOrganizations,
+  formatResponsibleOrganizations,
+} from '@/lib/api/services/periodicReport';
 
 const TEAL = '#2a9d8f';
 const PEACH = '#FBBF77';
@@ -122,15 +129,18 @@ export default function PeriodicReportDocument({ model }: { model: PeriodicRepor
         <Header model={model} />
 
         <Text style={styles.sectionTitle}>About the Consortium</Text>
-        <Text style={styles.paragraph}>{model.aboutConsortium.sentence}</Text>
-        {model.aboutConsortium.organizations.length > 1 && (
+        <Text style={styles.paragraph}>
+          {model.aboutConsortium.sentence}
+          {model.aboutConsortium.typeBreakdownSentence ? ` ${model.aboutConsortium.typeBreakdownSentence}` : ''}
+        </Text>
+        {model.aboutConsortium.description && <Text style={styles.paragraph}>{model.aboutConsortium.description}</Text>}
+        {model.aboutConsortium.organizations.length > 0 && (
           <View style={{ marginBottom: 4 }}>
             {model.aboutConsortium.organizations.map((org) => (
               <Text key={org.id} style={styles.listItem}>• {formatPartner(org)}</Text>
             ))}
           </View>
         )}
-        {model.aboutConsortium.description && <Text style={styles.paragraph}>{model.aboutConsortium.description}</Text>}
 
         <Text style={styles.sectionTitle}>Consortium Risk Status</Text>
         <Text style={styles.paragraph}>{model.riskStatus.opening}</Text>
@@ -162,34 +172,48 @@ export default function PeriodicReportDocument({ model }: { model: PeriodicRepor
         <Text style={styles.subTitle}>Triggered Risks</Text>
         <Text style={styles.paragraph}>{model.riskStatus.triggeredSection.sentence}</Text>
         <Table
-          headers={['Risk', 'Trigger Date(s)', 'Status at Period End']}
+          headers={['Risk', 'Trigger Date(s)', model.riskStatus.triggeredSection.statusColumnLabel]}
           widths={[48, 26, 26]}
           rows={model.riskStatus.triggeredSection.rows.map((r) => [
             r.code ? `${r.title} (${r.code})` : r.title,
             // A single space keeps an undated cell blank instead of the table's "—" placeholder.
-            r.triggerDates.join('\n') || ' ',
+            formatTriggerDates(r.triggerDates) || ' ',
             r.statusAtEnd,
           ])}
         />
 
         <Text style={styles.sectionTitle}>Mitigation and Shared Responsibilities</Text>
         <Text style={styles.paragraph}>{model.mitigation.sentence}</Text>
-        {model.mitigation.sharingSentence && <Text style={styles.paragraph}>{model.mitigation.sharingSentence}</Text>}
+        {model.mitigation.progressTable && (
+          <View>
+            <Text style={styles.subTitle}>Mitigation Implementation Progress</Text>
+            <Table
+              headers={['Applied', 'In Progress', 'Not Started', 'Total']}
+              widths={[25, 25, 25, 25]}
+              rows={[[
+                String(model.mitigation.progressTable.applied),
+                String(model.mitigation.progressTable.inProgress),
+                String(model.mitigation.progressTable.notStarted),
+                String(model.mitigation.progressTable.total),
+              ]]}
+            />
+          </View>
+        )}
 
         <Text style={styles.sectionTitle}>Consortium Meetings</Text>
         <Text style={styles.paragraph}>{model.meetings.sentence}</Text>
         <Table
           headers={['Date', 'Meeting Title', 'Invited Organizations']}
           widths={[18, 32, 50]}
-          rows={model.meetings.rows.map((m) => [m.date || '—', m.title, m.invitedOrganizations.join(', ')])}
+          rows={model.meetings.rows.map((m) => [m.date || '—', m.title, formatInvitedOrganizations(m.invitedOrganizations)])}
         />
 
-        <Text style={styles.sectionTitle}>Action Item Status and Full List</Text>
+        <Text style={styles.sectionTitle}>Action Item Status</Text>
         <Text style={styles.paragraph}>{model.actionItems.sentence}</Text>
         <Table
           headers={['Action Item', 'Responsible Organization(s)', 'Status']}
           widths={[42, 38, 20]}
-          rows={model.actionItems.rows.map((a) => [a.title, (a.responsibleOrganizations || []).join(', ') || 'Not assigned', a.status])}
+          rows={model.actionItems.rows.map((a) => [a.title, formatResponsibleOrganizations(a.responsibleOrganizations), a.status])}
         />
 
         {registerInline && (

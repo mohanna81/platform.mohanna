@@ -50,6 +50,8 @@ export interface PeriodicReportModel {
     description: string | null;
     totalPartnerOrganizations: number;
     typeBreakdown: { type: string; count: number }[];
+    typeBreakdownSentence: string | null;
+    facilitatorOnlyOrganizations: { id: string; name: string; organizationType: string | null }[];
     organizations: { id: string; name: string; organizationType: string | null }[];
     sentence: string;
   };
@@ -61,21 +63,20 @@ export interface PeriodicReportModel {
     opening: string;
     critical: { countAsOf: number; sentence: string; rows: PeriodicReportRiskRow[]; tableNote: string | null; pointer: string | null };
     closedSection: { countAsOf: number; closedDuringPeriod: number; sentence: string; rows: PeriodicReportRiskRow[]; tableNote: string | null; pointer: string | null };
-    triggeredSection: { newDuringPeriod: number; stillTriggered: number; sentence: string; rows: PeriodicReportTriggeredRow[] };
+    triggeredSection: { newDuringPeriod: number; stillTriggered: number; sentence: string; statusColumnLabel: string; rows: PeriodicReportTriggeredRow[] };
   };
   mitigation: {
     total: number;
     applied: number;
     inProgress: number;
     notStarted: number;
-    appliedDuringPeriod: number | null;
     sentence: string;
-    sharingSentence: string | null;
-    bands: { totalMeasures: number; exactlyTwo: number; exactlyThree: number; fourOrMore: number; sharedTotal: number } | null;
+    sharing: { totalRisks: number; sharedTwoPlus: number; sharedThreePlus: number } | null;
+    progressTable: { applied: number; inProgress: number; notStarted: number; total: number } | null;
   };
   meetings: {
     sentence: string;
-    rows: { id: string; date: string | null; title: string; invitedOrganizations: string[] }[];
+    rows: { id: string; date: string | null; title: string; invitedOrganizations: string[]; inviteeCount: number }[];
   };
   actionItems: {
     sentence: string;
@@ -95,6 +96,32 @@ export interface PeriodicReportModel {
     meetings: { id: string; date: string | null; title: string; agenda: string | null; minutes: string | null }[];
   };
   internalNotes: string[];
+}
+
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "2026-12-04" -> "4 Dec 2026" (the backend's dates are UTC calendar days). */
+export function formatShortDate(isoDate: string): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  return `${d} ${MONTHS_SHORT[m - 1]} ${y}`;
+}
+
+/** Every trigger date for one risk, in one cell: "4 Dec 2026, 11 Dec 2026". */
+export function formatTriggerDates(dates: string[]): string {
+  return dates.map(formatShortDate).join(', ');
+}
+
+/** Invited organizations cell; a dash when no invitees were recorded. */
+export function formatInvitedOrganizations(orgs: string[]): string {
+  return orgs.length > 0 ? orgs.join(', ') : '—';
+}
+
+/** Responsible organizations cell: "Not assigned" only when the action has
+ *  no assignees (null); a dash when assignees exist but none could be
+ *  mapped to an organization (flagged in the internal notes). */
+export function formatResponsibleOrganizations(orgs: string[] | null): string {
+  if (orgs === null) return 'Not assigned';
+  return orgs.length > 0 ? orgs.join(', ') : '—';
 }
 
 /** "Name (Type)", or just the name when no type was recorded. */

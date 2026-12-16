@@ -1,7 +1,15 @@
 import React, { useState } from 'react';
 import Modal from '@/components/common/Modal';
 import Button from '@/components/common/Button';
-import { PeriodicReportModel, PeriodicReportRegisterRow, PeriodicReportRiskRow, formatPartner } from '@/lib/api/services/periodicReport';
+import {
+  PeriodicReportModel,
+  PeriodicReportRegisterRow,
+  PeriodicReportRiskRow,
+  formatPartner,
+  formatTriggerDates,
+  formatInvitedOrganizations,
+  formatResponsibleOrganizations,
+} from '@/lib/api/services/periodicReport';
 import { exportPeriodicReportToPdf } from '@/lib/reports/exportPeriodicReportToPdf';
 import { exportPeriodicReportToExcel, exportPeriodicReportToCsv } from '@/lib/reports/periodicReportExporters';
 import { showToast } from '@/lib/utils/toast';
@@ -93,17 +101,29 @@ export default function PeriodicReportPreviewModal({ isOpen, onClose, model }: P
           <p className="text-xs text-gray-500 mt-0.5">Generated {new Date(model.generatedAt).toLocaleString()}</p>
         </div>
 
+        {model.internalNotes.length > 0 && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+            <p className="text-xs font-semibold text-amber-800">Data notes for the facilitator (not included in the downloads)</p>
+            <ul className="list-disc pl-5 mt-1 text-xs text-amber-900 space-y-0.5">
+              {model.internalNotes.map((note, index) => <li key={index}>{note}</li>)}
+            </ul>
+          </div>
+        )}
+
         <div>
           <h4 className="text-sm font-semibold text-[#0b1320] mb-1.5">About the Consortium</h4>
-          <p className="text-sm text-gray-700">{model.aboutConsortium.sentence}</p>
-          {model.aboutConsortium.organizations.length > 1 && (
+          <p className="text-sm text-gray-700">
+            {model.aboutConsortium.sentence}
+            {model.aboutConsortium.typeBreakdownSentence ? ` ${model.aboutConsortium.typeBreakdownSentence}` : ''}
+          </p>
+          {model.aboutConsortium.description && <p className="text-sm text-gray-500 mt-1">{model.aboutConsortium.description}</p>}
+          {model.aboutConsortium.organizations.length > 0 && (
             <ul className="list-disc pl-5 mt-1 text-sm text-gray-700">
               {model.aboutConsortium.organizations.map((org) => (
                 <li key={org.id}>{formatPartner(org)}</li>
               ))}
             </ul>
           )}
-          {model.aboutConsortium.description && <p className="text-sm text-gray-500 mt-1">{model.aboutConsortium.description}</p>}
         </div>
 
         <div>
@@ -131,7 +151,7 @@ export default function PeriodicReportPreviewModal({ isOpen, onClose, model }: P
                   <tr>
                     <th className="px-2.5 py-1.5 text-left font-semibold text-gray-700">Risk</th>
                     <th className="px-2.5 py-1.5 text-left font-semibold text-gray-700">Trigger Date(s)</th>
-                    <th className="px-2.5 py-1.5 text-left font-semibold text-gray-700">Status at Period End</th>
+                    <th className="px-2.5 py-1.5 text-left font-semibold text-gray-700">{model.riskStatus.triggeredSection.statusColumnLabel}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -139,7 +159,7 @@ export default function PeriodicReportPreviewModal({ isOpen, onClose, model }: P
                     <tr key={r.id} className="border-t border-gray-100 align-top">
                       <td className="px-2.5 py-1.5 text-gray-700">{r.code ? `${r.title} (${r.code})` : r.title}</td>
                       <td className="px-2.5 py-1.5 text-gray-700">
-                        {r.triggerDates.map((date) => <div key={date}>{date}</div>)}
+                        {formatTriggerDates(r.triggerDates)}
                       </td>
                       <td className="px-2.5 py-1.5 text-gray-700">{r.statusAtEnd}</td>
                     </tr>
@@ -153,7 +173,31 @@ export default function PeriodicReportPreviewModal({ isOpen, onClose, model }: P
         <div>
           <h4 className="text-sm font-semibold text-[#0b1320] mb-1.5">Mitigation and Shared Responsibilities</h4>
           <p className="text-sm text-gray-700">{model.mitigation.sentence}</p>
-          {model.mitigation.sharingSentence && <p className="text-sm text-gray-700 mt-1">{model.mitigation.sharingSentence}</p>}
+          {model.mitigation.progressTable && (
+            <>
+              <p className="text-xs font-semibold text-gray-600 mt-3 mb-1">Mitigation Implementation Progress</p>
+              <div className="border border-gray-200 rounded-lg overflow-hidden">
+                <table className="min-w-full text-xs">
+                  <thead className="bg-gray-50">
+                    <tr>
+                      <th className="px-2.5 py-1.5 text-left font-semibold text-gray-700">Applied</th>
+                      <th className="px-2.5 py-1.5 text-left font-semibold text-gray-700">In Progress</th>
+                      <th className="px-2.5 py-1.5 text-left font-semibold text-gray-700">Not Started</th>
+                      <th className="px-2.5 py-1.5 text-left font-semibold text-gray-700">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr className="border-t border-gray-100">
+                      <td className="px-2.5 py-1.5 text-gray-700">{model.mitigation.progressTable.applied}</td>
+                      <td className="px-2.5 py-1.5 text-gray-700">{model.mitigation.progressTable.inProgress}</td>
+                      <td className="px-2.5 py-1.5 text-gray-700">{model.mitigation.progressTable.notStarted}</td>
+                      <td className="px-2.5 py-1.5 text-gray-700">{model.mitigation.progressTable.total}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
         </div>
 
         <div>
@@ -174,7 +218,7 @@ export default function PeriodicReportPreviewModal({ isOpen, onClose, model }: P
                     <tr key={m.id} className="border-t border-gray-100">
                       <td className="px-2.5 py-1.5 text-gray-700">{m.date || '—'}</td>
                       <td className="px-2.5 py-1.5 text-gray-700">{m.title}</td>
-                      <td className="px-2.5 py-1.5 text-gray-700">{m.invitedOrganizations.join(', ') || '—'}</td>
+                      <td className="px-2.5 py-1.5 text-gray-700">{formatInvitedOrganizations(m.invitedOrganizations)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -184,7 +228,7 @@ export default function PeriodicReportPreviewModal({ isOpen, onClose, model }: P
         </div>
 
         <div>
-          <h4 className="text-sm font-semibold text-[#0b1320] mb-1.5">Action Item Status and Full List ({model.actionItems.rows.length})</h4>
+          <h4 className="text-sm font-semibold text-[#0b1320] mb-1.5">Action Item Status ({model.actionItems.rows.length})</h4>
           <p className="text-sm text-gray-700 mb-1.5">{model.actionItems.sentence}</p>
           {model.actionItems.rows.length > 0 && (
             <div className="border border-gray-200 rounded-lg overflow-hidden max-h-[220px] overflow-y-auto">
@@ -200,7 +244,7 @@ export default function PeriodicReportPreviewModal({ isOpen, onClose, model }: P
                   {model.actionItems.rows.map((a) => (
                     <tr key={a.id} className="border-t border-gray-100">
                       <td className="px-2.5 py-1.5 text-gray-700">{a.title}</td>
-                      <td className="px-2.5 py-1.5 text-gray-700">{(a.responsibleOrganizations || []).join(', ') || 'Not assigned'}</td>
+                      <td className="px-2.5 py-1.5 text-gray-700">{formatResponsibleOrganizations(a.responsibleOrganizations)}</td>
                       <td className="px-2.5 py-1.5 text-gray-700">{a.status}</td>
                     </tr>
                   ))}

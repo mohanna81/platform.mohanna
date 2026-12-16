@@ -1,5 +1,14 @@
 import * as XLSX from 'xlsx';
-import { PeriodicReportModel, PeriodicReportRegisterRow, PeriodicReportRiskRow, PeriodicReportTriggeredRow, formatPartner } from '@/lib/api/services/periodicReport';
+import {
+  PeriodicReportModel,
+  PeriodicReportRegisterRow,
+  PeriodicReportRiskRow,
+  PeriodicReportTriggeredRow,
+  formatPartner,
+  formatTriggerDates,
+  formatInvitedOrganizations,
+  formatResponsibleOrganizations,
+} from '@/lib/api/services/periodicReport';
 
 function downloadBlob(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob);
@@ -25,11 +34,32 @@ function riskRows(rows: PeriodicReportRiskRow[]): Record<string, string | number
   }));
 }
 
-function triggeredRows(rows: PeriodicReportTriggeredRow[]): Record<string, string | number>[] {
+function triggeredRows(rows: PeriodicReportTriggeredRow[], statusColumnLabel: string): Record<string, string | number>[] {
   return rows.map((r) => ({
     Risk: r.code ? `${r.title} (${r.code})` : r.title,
-    'Trigger Date(s)': r.triggerDates.join(', '),
-    'Status at Period End': r.statusAtEnd,
+    'Trigger Date(s)': formatTriggerDates(r.triggerDates),
+    [statusColumnLabel]: r.statusAtEnd,
+  }));
+}
+
+function mitigationProgressRows(model: PeriodicReportModel): Record<string, string | number>[] {
+  const t = model.mitigation.progressTable;
+  return t ? [{ Applied: t.applied, 'In Progress': t.inProgress, 'Not Started': t.notStarted, Total: t.total }] : [];
+}
+
+function meetingRows(model: PeriodicReportModel): Record<string, string | number>[] {
+  return model.meetings.rows.map((m) => ({
+    Date: m.date || '',
+    'Meeting Title': m.title,
+    'Invited Organizations': formatInvitedOrganizations(m.invitedOrganizations),
+  }));
+}
+
+function actionRows(model: PeriodicReportModel): Record<string, string | number>[] {
+  return model.actionItems.rows.map((a) => ({
+    'Action Item': a.title,
+    'Responsible Organization(s)': formatResponsibleOrganizations(a.responsibleOrganizations),
+    Status: a.status,
   }));
 }
 
@@ -55,9 +85,9 @@ function buildSummarySheet(model: PeriodicReportModel): XLSX.WorkSheet {
     [],
     ['About the Consortium'],
     [model.aboutConsortium.sentence],
-    ...(model.aboutConsortium.organizations.length > 1
-      ? model.aboutConsortium.organizations.map((org) => [`- ${formatPartner(org)}`])
-      : []),
+    ...(model.aboutConsortium.typeBreakdownSentence ? [[model.aboutConsortium.typeBreakdownSentence]] : []),
+    ...(model.aboutConsortium.description ? [[model.aboutConsortium.description]] : []),
+    ...model.aboutConsortium.organizations.map((org) => [`- ${formatPartner(org)}`]),
     [],
     ['Consortium Risk Status'],
     [model.riskStatus.opening],
@@ -67,7 +97,6 @@ function buildSummarySheet(model: PeriodicReportModel): XLSX.WorkSheet {
     [],
     ['Mitigation and Shared Responsibilities'],
     [model.mitigation.sentence],
-    ...(model.mitigation.sharingSentence ? [[model.mitigation.sharingSentence]] : []),
     [],
     ['Consortium Meetings'],
     [model.meetings.sentence],
@@ -92,17 +121,10 @@ export function exportPeriodicReportToExcel(model: PeriodicReportModel) {
   XLSX.utils.book_append_sheet(workbook, buildSummarySheet(model), 'Summary');
   appendSheetIfNonEmpty(workbook, riskRows(model.riskStatus.critical.rows), 'Critical Risks');
   appendSheetIfNonEmpty(workbook, riskRows(model.riskStatus.closedSection.rows), 'Closed Risks');
-  appendSheetIfNonEmpty(workbook, triggeredRows(model.riskStatus.triggeredSection.rows), 'Triggered Risks');
-  appendSheetIfNonEmpty(
-    workbook,
-    model.meetings.rows.map((m) => ({ Date: m.date || '', 'Meeting Title': m.title, 'Invited Organizations': m.invitedOrganizations.join(', ') })),
-    'Meetings',
-  );
-  appendSheetIfNonEmpty(
-    workbook,
-    model.actionItems.rows.map((a) => ({ 'Action Item': a.title, 'Responsible Organization(s)': (a.responsibleOrganizations || []).join(', ') || 'Not assigned', Status: a.status })),
-    'Action Items',
-  );
+  appendSheetIfNonEmpty(workbook, triggeredRows(model.riskStatus.triggeredSection.rows, model.riskStatus.triggeredSection.statusColumnLabel), 'Triggered Risks');
+  appendSheetIfNonEmpty(workbook, mitigationProgressRows(model), 'Mitigation Progress');
+  appendSheetIfNonEmpty(workbook, meetingRows(model), 'Meetings');
+  appendSheetIfNonEmpty(workbook, actionRows(model), 'Action Item Status');
   appendSheetIfNonEmpty(workbook, registerRows(model.register.openRows), 'Register - Open');
   appendSheetIfNonEmpty(workbook, registerRows(model.register.closedRows), 'Register - Closed');
   if (model.annexB.included) {
@@ -121,9 +143,10 @@ export function exportPeriodicReportToCsv(model: PeriodicReportModel) {
   const sections: Array<[string, Record<string, string | number>[]]> = [
     ['Critical Risks', riskRows(model.riskStatus.critical.rows)],
     ['Closed Risks', riskRows(model.riskStatus.closedSection.rows)],
-    ['Triggered Risks', triggeredRows(model.riskStatus.triggeredSection.rows)],
-    ['Meetings', model.meetings.rows.map((m) => ({ Date: m.date || '', 'Meeting Title': m.title, 'Invited Organizations': m.invitedOrganizations.join(', ') }))],
-    ['Action Items', model.actionItems.rows.map((a) => ({ 'Action Item': a.title, 'Responsible Organization(s)': (a.responsibleOrganizations || []).join(', ') || 'Not assigned', Status: a.status }))],
+    ['Triggered Risks', triggeredRows(model.riskStatus.triggeredSection.rows, model.riskStatus.triggeredSection.statusColumnLabel)],
+    ['Mitigation Implementation Progress', mitigationProgressRows(model)],
+    ['Meetings', meetingRows(model)],
+    ['Action Item Status', actionRows(model)],
     ['Register - Open Risks', registerRows(model.register.openRows)],
     ['Register - Closed Risks', registerRows(model.register.closedRows)],
   ];
