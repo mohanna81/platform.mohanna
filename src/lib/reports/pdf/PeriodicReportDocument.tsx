@@ -162,9 +162,14 @@ export default function PeriodicReportDocument({ model }: { model: PeriodicRepor
         <Text style={styles.subTitle}>Triggered Risks</Text>
         <Text style={styles.paragraph}>{model.riskStatus.triggeredSection.sentence}</Text>
         <Table
-          headers={['Risk', 'Trigger Date']}
-          widths={[70, 30]}
-          rows={model.riskStatus.triggeredSection.rows.map((r) => [r.code ? `${r.title} (${r.code})` : r.title, r.triggeredAt || ''])}
+          headers={['Risk', 'Trigger Date(s)', 'Status at Period End']}
+          widths={[48, 26, 26]}
+          rows={model.riskStatus.triggeredSection.rows.map((r) => [
+            r.code ? `${r.title} (${r.code})` : r.title,
+            // A single space keeps an undated cell blank instead of the table's "—" placeholder.
+            r.triggerDates.join('\n') || ' ',
+            r.statusAtEnd,
+          ])}
         />
 
         <Text style={styles.sectionTitle}>Mitigation and Shared Responsibilities</Text>

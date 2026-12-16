@@ -124,7 +124,30 @@ export default function PeriodicReportPreviewModal({ isOpen, onClose, model }: P
 
           <p className="text-xs font-semibold text-gray-600 mt-3 mb-1">Triggered Risks</p>
           <p className="text-sm text-gray-700 mb-1.5">{model.riskStatus.triggeredSection.sentence}</p>
-          <RiskMiniTable rows={model.riskStatus.triggeredSection.rows} lastColumnLabel="Trigger Date" lastColumnValue={(r) => r.triggeredAt || ''} />
+          {model.riskStatus.triggeredSection.rows.length > 0 && (
+            <div className="border border-gray-200 rounded-lg overflow-hidden mb-2">
+              <table className="min-w-full text-xs">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="px-2.5 py-1.5 text-left font-semibold text-gray-700">Risk</th>
+                    <th className="px-2.5 py-1.5 text-left font-semibold text-gray-700">Trigger Date(s)</th>
+                    <th className="px-2.5 py-1.5 text-left font-semibold text-gray-700">Status at Period End</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {model.riskStatus.triggeredSection.rows.map((r) => (
+                    <tr key={r.id} className="border-t border-gray-100 align-top">
+                      <td className="px-2.5 py-1.5 text-gray-700">{r.code ? `${r.title} (${r.code})` : r.title}</td>
+                      <td className="px-2.5 py-1.5 text-gray-700">
+                        {r.triggerDates.map((date) => <div key={date}>{date}</div>)}
+                      </td>
+                      <td className="px-2.5 py-1.5 text-gray-700">{r.statusAtEnd}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
 
         <div>

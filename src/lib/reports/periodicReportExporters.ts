@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx';
-import { PeriodicReportModel, PeriodicReportRegisterRow, PeriodicReportRiskRow, formatPartner } from '@/lib/api/services/periodicReport';
+import { PeriodicReportModel, PeriodicReportRegisterRow, PeriodicReportRiskRow, PeriodicReportTriggeredRow, formatPartner } from '@/lib/api/services/periodicReport';
 
 function downloadBlob(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob);
@@ -21,8 +21,15 @@ function riskRows(rows: PeriodicReportRiskRow[]): Record<string, string | number
     Score: r.score,
     Status: r.statusAsOf,
     'Closed Date': r.closedAt || '',
-    'Trigger Date': r.triggeredAt || '',
     'Mitigation Success': r.mitigationSuccess || '',
+  }));
+}
+
+function triggeredRows(rows: PeriodicReportTriggeredRow[]): Record<string, string | number>[] {
+  return rows.map((r) => ({
+    Risk: r.code ? `${r.title} (${r.code})` : r.title,
+    'Trigger Date(s)': r.triggerDates.join(', '),
+    'Status at Period End': r.statusAtEnd,
   }));
 }
 
@@ -85,7 +92,7 @@ export function exportPeriodicReportToExcel(model: PeriodicReportModel) {
   XLSX.utils.book_append_sheet(workbook, buildSummarySheet(model), 'Summary');
   appendSheetIfNonEmpty(workbook, riskRows(model.riskStatus.critical.rows), 'Critical Risks');
   appendSheetIfNonEmpty(workbook, riskRows(model.riskStatus.closedSection.rows), 'Closed Risks');
-  appendSheetIfNonEmpty(workbook, riskRows(model.riskStatus.triggeredSection.rows), 'Triggered Risks');
+  appendSheetIfNonEmpty(workbook, triggeredRows(model.riskStatus.triggeredSection.rows), 'Triggered Risks');
   appendSheetIfNonEmpty(
     workbook,
     model.meetings.rows.map((m) => ({ Date: m.date || '', 'Meeting Title': m.title, 'Invited Organizations': m.invitedOrganizations.join(', ') })),
@@ -114,7 +121,7 @@ export function exportPeriodicReportToCsv(model: PeriodicReportModel) {
   const sections: Array<[string, Record<string, string | number>[]]> = [
     ['Critical Risks', riskRows(model.riskStatus.critical.rows)],
     ['Closed Risks', riskRows(model.riskStatus.closedSection.rows)],
-    ['Triggered Risks', riskRows(model.riskStatus.triggeredSection.rows)],
+    ['Triggered Risks', triggeredRows(model.riskStatus.triggeredSection.rows)],
     ['Meetings', model.meetings.rows.map((m) => ({ Date: m.date || '', 'Meeting Title': m.title, 'Invited Organizations': m.invitedOrganizations.join(', ') }))],
     ['Action Items', model.actionItems.rows.map((a) => ({ 'Action Item': a.title, 'Responsible Organization(s)': (a.responsibleOrganizations || []).join(', ') || 'Not assigned', Status: a.status }))],
     ['Register - Open Risks', registerRows(model.register.openRows)],

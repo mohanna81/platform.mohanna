@@ -8,8 +8,16 @@ export interface PeriodicReportRiskRow {
   score: number;
   statusAsOf: string;
   closedAt?: string | null;
-  triggeredAt?: string | null;
   mitigationSuccess?: number | null;
+}
+
+export interface PeriodicReportTriggeredRow {
+  id: string;
+  code?: string | null;
+  title: string;
+  score: number;
+  triggerDates: string[];
+  statusAtEnd: string;
 }
 
 export interface PeriodicReportRegisterRow {
@@ -53,7 +61,7 @@ export interface PeriodicReportModel {
     opening: string;
     critical: { countAsOf: number; sentence: string; rows: PeriodicReportRiskRow[]; tableNote: string | null; pointer: string | null };
     closedSection: { countAsOf: number; closedDuringPeriod: number; sentence: string; rows: PeriodicReportRiskRow[]; tableNote: string | null; pointer: string | null };
-    triggeredSection: { newDuringPeriod: number; stillTriggered: number; sentence: string; rows: PeriodicReportRiskRow[] };
+    triggeredSection: { newDuringPeriod: number; stillTriggered: number; sentence: string; rows: PeriodicReportTriggeredRow[] };
   };
   mitigation: {
     total: number;
