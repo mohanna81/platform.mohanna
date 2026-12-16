@@ -271,8 +271,8 @@ export async function exportPeriodicReportToDocx(model: PeriodicReportModel) {
 
     heading1('Action Item Status'),
     para(model.actionItems.sentence),
-    ...table(['Action Item', 'Responsible Organization(s)', 'Status'], [42, 38, 20],
-      model.actionItems.rows.map((a) => [a.title, formatResponsibleOrganizations(a.responsibleOrganizations), a.status])),
+    ...table(['Action Item', 'Created', 'Responsible Organization(s)', 'Status'], [35, 12, 37, 16],
+      model.actionItems.rows.map((a) => [a.title, a.createdAt || '—', formatResponsibleOrganizations(a.responsibleOrganizations), a.status])),
 
     ...(registerInline
       ? [heading1('Shared Risk Register'), ...registerBlock('Open Risks', model.register.openRows), ...registerBlock('Closed Risks', model.register.closedRows)]

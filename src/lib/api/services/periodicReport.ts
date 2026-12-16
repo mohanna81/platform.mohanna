@@ -82,7 +82,7 @@ export interface PeriodicReportModel {
     sentence: string;
     assignedDuringPeriod: number;
     statusCounts: Record<string, number>;
-    rows: { id: string; title: string; responsibleOrganizations: string[] | null; status: string }[];
+    rows: { id: string; title: string; createdAt?: string | null; responsibleOrganizations: string[] | null; status: string }[];
   };
   register: {
     totalEligible: number;

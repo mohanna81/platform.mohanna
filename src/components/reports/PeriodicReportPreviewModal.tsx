@@ -238,6 +238,7 @@ export default function PeriodicReportPreviewModal({ isOpen, onClose, model }: P
                 <thead className="bg-gray-50 sticky top-0">
                   <tr>
                     <th className="px-2.5 py-1.5 text-left font-semibold text-gray-700">Action Item</th>
+                    <th className="px-2.5 py-1.5 text-left font-semibold text-gray-700">Created</th>
                     <th className="px-2.5 py-1.5 text-left font-semibold text-gray-700">Responsible Organization(s)</th>
                     <th className="px-2.5 py-1.5 text-left font-semibold text-gray-700">Status</th>
                   </tr>
@@ -246,6 +247,7 @@ export default function PeriodicReportPreviewModal({ isOpen, onClose, model }: P
                   {model.actionItems.rows.map((a) => (
                     <tr key={a.id} className="border-t border-gray-100">
                       <td className="px-2.5 py-1.5 text-gray-700">{a.title}</td>
+                      <td className="px-2.5 py-1.5 text-gray-700 whitespace-nowrap">{a.createdAt || '—'}</td>
                       <td className="px-2.5 py-1.5 text-gray-700">{formatResponsibleOrganizations(a.responsibleOrganizations)}</td>
                       <td className="px-2.5 py-1.5 text-gray-700">{a.status}</td>
                     </tr>

@@ -58,6 +58,7 @@ function meetingRows(model: PeriodicReportModel): Record<string, string | number
 function actionRows(model: PeriodicReportModel): Record<string, string | number>[] {
   return model.actionItems.rows.map((a) => ({
     'Action Item': a.title,
+    Created: a.createdAt || '',
     'Responsible Organization(s)': formatResponsibleOrganizations(a.responsibleOrganizations),
     Status: a.status,
   }));

@@ -247,9 +247,9 @@ export default function PeriodicReportDocument({ model }: { model: PeriodicRepor
         <Text style={styles.sectionTitle}>Action Item Status</Text>
         <Text style={styles.paragraph}>{model.actionItems.sentence}</Text>
         <Table
-          headers={['Action Item', 'Responsible Organization(s)', 'Status']}
-          widths={[42, 38, 20]}
-          rows={model.actionItems.rows.map((a) => [a.title, formatResponsibleOrganizations(a.responsibleOrganizations), a.status])}
+          headers={['Action Item', 'Created', 'Responsible Organization(s)', 'Status']}
+          widths={[35, 12, 37, 16]}
+          rows={model.actionItems.rows.map((a) => [a.title, a.createdAt || '—', formatResponsibleOrganizations(a.responsibleOrganizations), a.status])}
         />
 
         {registerInline && (
