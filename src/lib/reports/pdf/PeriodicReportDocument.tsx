@@ -230,6 +230,7 @@ export default function PeriodicReportDocument({ model }: { model: PeriodicRepor
 
         <Text style={styles.subTitle}>Closed Risks</Text>
         <Text style={styles.paragraph}>{model.riskStatus.closedSection.sentence}</Text>
+        {model.riskStatus.closedSection.tableNote && <Text style={styles.paragraph}>{model.riskStatus.closedSection.tableNote}</Text>}
         <Table
           headers={['Risk', 'Closed Date', 'Status / Mitigation Success']}
           widths={[46, 24, 30]}
@@ -239,7 +240,6 @@ export default function PeriodicReportDocument({ model }: { model: PeriodicRepor
             r.mitigationSuccess ? `Closed\n${r.mitigationSuccess} star${r.mitigationSuccess === 1 ? '' : 's'}` : 'Closed',
           ])}
         />
-        {model.riskStatus.closedSection.tableNote && <Text style={styles.note}>{model.riskStatus.closedSection.tableNote}</Text>}
         {model.riskStatus.closedSection.pointer && <Text style={styles.note}>{model.riskStatus.closedSection.pointer}</Text>}
 
         <Text style={styles.subTitle}>Triggered Risks</Text>

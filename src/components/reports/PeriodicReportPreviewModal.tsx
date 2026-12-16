@@ -140,8 +140,8 @@ export default function PeriodicReportPreviewModal({ isOpen, onClose, model }: P
 
           <p className="text-xs font-semibold text-gray-600 mt-3 mb-1">Closed Risks</p>
           <p className="text-sm text-gray-700 mb-1.5">{model.riskStatus.closedSection.sentence}</p>
+          {model.riskStatus.closedSection.tableNote && <p className="text-sm text-gray-700 mb-1.5">{model.riskStatus.closedSection.tableNote}</p>}
           <RiskMiniTable rows={model.riskStatus.closedSection.rows} lastColumnLabel="Closed Date" lastColumnValue={(r) => r.closedAt || ''} />
-          {model.riskStatus.closedSection.tableNote && <p className="text-xs text-gray-500">{model.riskStatus.closedSection.tableNote}</p>}
           {model.riskStatus.closedSection.pointer && <p className="text-xs text-gray-500">{model.riskStatus.closedSection.pointer}</p>}
 
           <p className="text-xs font-semibold text-gray-600 mt-3 mb-1">Triggered Risks</p>

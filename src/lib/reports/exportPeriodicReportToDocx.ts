@@ -236,13 +236,13 @@ export async function exportPeriodicReportToDocx(model: PeriodicReportModel) {
 
     heading2('Closed Risks'),
     para(rs.closedSection.sentence),
+    ...(rs.closedSection.tableNote ? [para(rs.closedSection.tableNote)] : []),
     ...table(['Risk', 'Closed Date', 'Status / Mitigation Success'], [46, 24, 30],
       rs.closedSection.rows.map((r) => [
         riskLabel(r),
         r.closedAt || '—',
         r.mitigationSuccess ? `Closed\n${r.mitigationSuccess} star${r.mitigationSuccess === 1 ? '' : 's'}` : 'Closed',
       ])),
-    ...(rs.closedSection.tableNote ? [note(rs.closedSection.tableNote)] : []),
     ...(rs.closedSection.pointer ? [note(rs.closedSection.pointer)] : []),
 
     heading2('Triggered Risks'),
