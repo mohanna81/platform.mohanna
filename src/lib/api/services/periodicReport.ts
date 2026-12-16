@@ -80,7 +80,7 @@ export interface PeriodicReportModel {
   };
   actionItems: {
     sentence: string;
-    assignedDuringPeriod: number;
+    createdDuringPeriod: number;
     statusCounts: Record<string, number>;
     rows: { id: string; title: string; createdAt?: string | null; responsibleOrganizations: string[] | null; status: string }[];
   };
