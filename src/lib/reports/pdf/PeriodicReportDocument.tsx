@@ -106,6 +106,43 @@ function Footer() {
   );
 }
 
+// A4 width minus the page's 36pt side padding.
+const CONTENT_WIDTH_PT = 595.28 - 72;
+
+/** Conservative height (pt) of a table's header row plus its first data
+ *  row: lines per cell estimated from Helvetica 8pt (~4.2pt per character
+ *  on average) across each column's width, less the 4pt cell padding. */
+function tableLeadHeight(headers: string[], widths: number[], firstRow: string[]): number {
+  const rowHeight = (cells: string[]) => {
+    const lines = cells.map((cell, i) => {
+      const usable = (CONTENT_WIDTH_PT * widths[i]) / 100 - 8;
+      const perLine = Math.max(1, Math.floor(usable / 4.2));
+      return (cell || '—').split('\n').reduce((sum, part) => sum + Math.max(1, Math.ceil(part.length / perLine)), 0);
+    });
+    return Math.max(...lines) * 10 + 10;
+  };
+  return rowHeight(headers) + rowHeight(firstRow) + 6;
+}
+
+/** Section heading and its summary as one unbreakable block (moves to the
+ *  next page together only when it doesn't fit), followed by a zero-height
+ *  marker that starts the table on the next page if its column headers and
+ *  first data row can't both fit here. The table itself still flows. */
+function SectionWithTable({ title, summary, headers, widths, rows }: {
+  title: string; summary: string; headers: string[]; widths: number[]; rows: string[][];
+}) {
+  return (
+    <>
+      <View wrap={false}>
+        <Text style={styles.sectionTitle}>{title}</Text>
+        <Text style={styles.paragraph}>{summary}</Text>
+      </View>
+      {rows.length > 0 && <View minPresenceAhead={tableLeadHeight(headers, widths, rows[0])} />}
+      <Table headers={headers} widths={widths} rows={rows} />
+    </>
+  );
+}
+
 function Table({ headers, widths, rows }: { headers: string[]; widths: number[]; rows: string[][] }) {
   if (rows.length === 0) return null;
   return (
@@ -236,17 +273,17 @@ export default function PeriodicReportDocument({ model }: { model: PeriodicRepor
           </View>
         )}
 
-        <Text style={styles.sectionTitle}>Consortium Meetings</Text>
-        <Text style={styles.paragraph}>{model.meetings.sentence}</Text>
-        <Table
+        <SectionWithTable
+          title="Consortium Meetings"
+          summary={model.meetings.sentence}
           headers={['Date', 'Meeting Title', 'Invited Organizations']}
           widths={[18, 32, 50]}
           rows={model.meetings.rows.map((m) => [m.date || '—', m.title, formatInvitedOrganizations(m.invitedOrganizations)])}
         />
 
-        <Text style={styles.sectionTitle}>Action Item Status</Text>
-        <Text style={styles.paragraph}>{model.actionItems.sentence}</Text>
-        <Table
+        <SectionWithTable
+          title="Action Item Status"
+          summary={model.actionItems.sentence}
           headers={['Action Item', 'Created', 'Responsible Organization(s)', 'Status']}
           widths={[35, 12, 37, 16]}
           rows={model.actionItems.rows.map((a) => [a.title, a.createdAt || '—', formatResponsibleOrganizations(a.responsibleOrganizations), a.status])}
