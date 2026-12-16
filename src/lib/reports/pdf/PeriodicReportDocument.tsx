@@ -1,5 +1,5 @@
 import React from 'react';
-import { Document, Page, View, Text, Image, StyleSheet } from '@react-pdf/renderer';
+import { Document, Page, View, Text, Image, Link, StyleSheet } from '@react-pdf/renderer';
 import {
   PeriodicReportModel,
   PeriodicReportRegisterRow,
@@ -13,6 +13,7 @@ const TEAL = '#2a9d8f';
 const PEACH = '#FBBF77';
 const DARK = '#0b1320';
 const BORDER = '#E5E7EB';
+const SITE_URL = 'https://risksharingplatform.com/';
 
 const styles = StyleSheet.create({
   // Helvetica (react-pdf built-in): Source Sans 3 is not available in the
@@ -47,6 +48,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row', justifyContent: 'space-between',
   },
   footerText: { fontSize: 8, color: '#9CA3AF' },
+  // react-pdf links default to blue + underline; keep them looking exactly
+  // like the plain text/logo they replace.
+  plainLink: { color: '#9CA3AF', textDecoration: 'none' },
   sectionTitle: { fontSize: 12, fontFamily: 'Helvetica-Bold', color: TEAL, marginTop: 16, marginBottom: 6 },
   subTitle: { fontSize: 10, fontFamily: 'Helvetica-Bold', color: DARK, marginTop: 8, marginBottom: 4 },
   paragraph: { fontSize: 9, color: '#374151', lineHeight: 1.4, marginBottom: 4 },
@@ -72,8 +76,10 @@ function FirstPageHeader({ model }: { model: PeriodicReportModel }) {
         <Text style={styles.reportPeriod}>Reporting period: {model.period.startDate} to {model.period.endDate}</Text>
       </View>
       <View style={styles.logoSlot}>
-        {/* eslint-disable-next-line jsx-a11y/alt-text */}
-        <Image style={styles.logo} src="/Images/logo.png" />
+        <Link src={SITE_URL} style={styles.plainLink}>
+          {/* eslint-disable-next-line jsx-a11y/alt-text */}
+          <Image style={styles.logo} src="/Images/logo.png" />
+        </Link>
       </View>
     </View>
   );
@@ -100,7 +106,7 @@ function RunningHeader({ model }: { model: PeriodicReportModel }) {
 function Footer() {
   return (
     <View style={styles.footer} fixed>
-      <Text style={styles.footerText}>Risk Sharing Platform</Text>
+      <Link src={SITE_URL} style={[styles.footerText, styles.plainLink]}>Risk Sharing Platform</Link>
       <Text style={styles.footerText} render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`} />
     </View>
   );
