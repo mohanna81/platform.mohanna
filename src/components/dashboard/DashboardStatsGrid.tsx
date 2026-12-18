@@ -16,6 +16,7 @@ import { useAuth } from '@/lib/auth/AuthContext';
 import { useConsortium } from '@/lib/context/ConsortiumContext';
 import { RiskViewModal, MeetingViewModal } from './DashboardDetailModals';
 import { formatDateTimeRangeWithTimezone } from '@/lib/utils/timezone';
+import NewRiskModal from '@/components/my-risks/NewRiskModal';
 
 // Type for API risk data that needs conversion
 interface ApiRiskData {
@@ -1268,11 +1269,11 @@ const DashboardStatsGrid = () => {
 
       {/* Role-based Content */}
       {hasAdminPrivileges ? (
-        <AdminDashboardContent stats={stats as DashboardStats} />
+        <AdminDashboardContent stats={stats as DashboardStats} onRiskCreated={fetchDashboardStats} />
       ) : isFacilitator ? (
         <FacilitatorDashboardContent stats={stats as FacilitatorDashboardStats} />
       ) : roleHelpers.isOrganization() ? (
-        <OrganizationDashboardContent stats={stats as DashboardStats} />
+        <OrganizationDashboardContent stats={stats as DashboardStats} onRiskCreated={fetchDashboardStats} />
       ) : (
         <UserDashboardContent stats={stats as DashboardStats} userRole={null} />
       )}
@@ -1281,8 +1282,10 @@ const DashboardStatsGrid = () => {
 };
 
 // Admin Dashboard Content
-const AdminDashboardContent = ({ stats }: { stats: any }) => {
+const AdminDashboardContent = ({ stats, onRiskCreated }: { stats: any; onRiskCreated?: () => void }) => {
   const router = useRouter();
+  // Create Risk opens the form right here instead of leaving the dashboard.
+  const [showNewRisk, setShowNewRisk] = React.useState(false);
   const [adminMitigationStats, setAdminMitigationStats] = React.useState<import('@/lib/api/services/mitigationTracking').TrackingStats | null>(null);
   const [adminMitigationLoading, setAdminMitigationLoading] = React.useState(true);
 
@@ -1324,7 +1327,7 @@ const AdminDashboardContent = ({ stats }: { stats: any }) => {
       {/* Quick Actions */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <button
-          onClick={() => router.push('/my-risks?action=new')}
+          onClick={() => setShowNewRisk(true)}
           className="flex items-center gap-3 p-4 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors cursor-pointer"
         >
           <Plus className="w-5 h-5 text-blue-600" />
@@ -1545,7 +1548,10 @@ const AdminDashboardContent = ({ stats }: { stats: any }) => {
         </button>
       </div>
 
-
+      <NewRiskModal
+        isOpen={showNewRisk}
+        onClose={(created) => { setShowNewRisk(false); if (created) { showToast.success('Risk saved as a draft. Submit it for review from My Risks.'); onRiskCreated?.(); } }}
+      />
     </div>
   );
 };
@@ -1776,8 +1782,10 @@ const FacilitatorDashboardContent = ({ stats }: { stats: FacilitatorDashboardSta
 };
 
 // Organization Dashboard Content
-const OrganizationDashboardContent = ({ stats }: { stats: DashboardStats }) => {
+const OrganizationDashboardContent = ({ stats, onRiskCreated }: { stats: DashboardStats; onRiskCreated?: () => void }) => {
   const router = useRouter();
+  // Create Risk opens the form right here instead of leaving the dashboard.
+  const [showNewRisk, setShowNewRisk] = React.useState(false);
   const { user: orgUser } = useAuth();
   const [orgMitigationStats, setOrgMitigationStats] = React.useState<import('@/lib/api/services/mitigationTracking').TrackingStats | null>(null);
   const [orgMitigationLoading, setOrgMitigationLoading] = React.useState(true);
@@ -1814,7 +1822,7 @@ const OrganizationDashboardContent = ({ stats }: { stats: DashboardStats }) => {
       {/* Quick Actions for Organization Users */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <button
-          onClick={() => router.push('/my-risks?action=new')}
+          onClick={() => setShowNewRisk(true)}
           className="flex items-center gap-3 p-4 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors cursor-pointer"
         >
           <Plus className="w-5 h-5 text-orange-600" />
@@ -1978,6 +1986,10 @@ const OrganizationDashboardContent = ({ stats }: { stats: DashboardStats }) => {
 
       <MeetingViewModal meeting={viewMeeting} onClose={() => setViewMeeting(null)} />
       <RiskViewModal risk={viewRisk} onClose={() => setViewRisk(null)} />
+      <NewRiskModal
+        isOpen={showNewRisk}
+        onClose={(created) => { setShowNewRisk(false); if (created) { showToast.success('Risk saved as a draft. Submit it for review from My Risks.'); onRiskCreated?.(); } }}
+      />
     </div>
   );
 };
