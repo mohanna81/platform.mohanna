@@ -1,5 +1,5 @@
 import React from 'react';
-import { Shield, Users, Calendar, CheckSquare, AlertTriangle, Clock, BarChart3, Activity, Target, Eye, RefreshCw, Plus, Settings, MoreHorizontal, Lock } from 'lucide-react';
+import { Shield, Users, Calendar, CheckSquare, AlertTriangle, Clock, BarChart3, Activity, Target, RefreshCw, Plus, Settings, MoreHorizontal, Lock } from 'lucide-react';
 import MitigationProgressCard from '@/components/dashboard/MitigationProgressCard';
 import { useRouter } from 'next/navigation';
 import { dashboardService, DashboardStats, FacilitatorDashboardStats, Risk, ActionItem, adminDashboardService, AdminDashboardStats } from '@/lib/api';
@@ -83,7 +83,25 @@ interface AdditionalDashboardData {
   // view-only detail modals (the converted list items drop names).
   upcomingMeetingItems?: any[];
   sharedRiskRecords?: any[];
+  riskRecords?: any[];
 }
+
+const sortMeetingsSoonestFirst = (meetings: any[]) =>
+  [...meetings].sort(
+    (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+      || String(a.startTime || '').localeCompare(String(b.startTime || ''))
+  );
+
+// Lets a whole list row open its details by click or Enter/Space.
+const rowOpenProps = (open: () => void) => ({
+  role: 'button' as const,
+  tabIndex: 0,
+  onClick: open,
+  onKeyDown: (e: React.KeyboardEvent) => {
+    if (e.target !== e.currentTarget) return;
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
+  },
+});
 
 // Extended types for stats with additional data
 interface DashboardStatsWithAdditional extends DashboardStats {
@@ -511,7 +529,10 @@ const DashboardStatsGrid = () => {
             highPriorityRisks: highPriorityRisks.length,
             triggeredRisks: triggeredRisks.length,
             totalRisks: allRisks.length,
-            totalActionItems: allActionItems.length
+            totalActionItems: allActionItems.length,
+            // Full API records for the view-only detail modals.
+            riskRecords: allRisks,
+            upcomingMeetingItems: sortMeetingsSoonestFirst(upcomingMeetings)
           };
 
         (mappedData as FacilitatorDashboardStatsWithAdditional).additionalData = additionalData;
@@ -794,10 +815,7 @@ const DashboardStatsGrid = () => {
             totalActionItems: userActionItems.length,
             upcomingMeetings: upcomingMeetings.length,
             // Soonest first, for the dashboard's Upcoming Meetings list.
-            upcomingMeetingItems: [...upcomingMeetings].sort(
-              (a: any, b: any) => new Date(a.date).getTime() - new Date(b.date).getTime()
-                || String(a.startTime || '').localeCompare(String(b.startTime || ''))
-            ),
+            upcomingMeetingItems: sortMeetingsSoonestFirst(upcomingMeetings),
             sharedRiskRecords: sharedRisks
         };
         
@@ -1538,6 +1556,13 @@ const FacilitatorDashboardContent = ({ stats }: { stats: FacilitatorDashboardSta
   const { user: fUser } = useAuth();
   const [mitigationStats, setMitigationStats] = React.useState<import('@/lib/api/services/mitigationTracking').TrackingStats | null>(null);
   const [mitigationLoading, setMitigationLoading] = React.useState(true);
+  // View-only detail modals for the risk/meeting lists below.
+  const [viewMeeting, setViewMeeting] = React.useState<any | null>(null);
+  const [viewRisk, setViewRisk] = React.useState<any | null>(null);
+  const extra = (stats as FacilitatorDashboardStatsWithAdditional).additionalData;
+  const riskRecords = extra?.riskRecords || [];
+  const upcomingMeetingItems = extra?.upcomingMeetingItems || [];
+  const openRisk = (risk: { _id: string }) => setViewRisk(riskRecords.find((r: any) => r._id === risk._id) || risk);
 
   React.useEffect(() => {
     const fetchMitigationStats = async () => {
@@ -1609,7 +1634,7 @@ const FacilitatorDashboardContent = ({ stats }: { stats: FacilitatorDashboardSta
           <div className="space-y-3">
             {/* Show high priority risks first */}
             {(stats as FacilitatorDashboardStats).highPriorityRisks?.items.slice(0, 3).map((risk) => (
-              <div key={risk._id} className="flex flex-col sm:flex-row sm:items-center justify-between p-3 sm:p-4 bg-red-50 rounded-lg border border-red-100 gap-3 sm:gap-4">
+              <div key={risk._id} {...rowOpenProps(() => openRisk(risk))} className="flex flex-col sm:flex-row sm:items-center justify-between p-3 sm:p-4 bg-red-50 rounded-lg border border-red-100 gap-3 sm:gap-4 cursor-pointer hover:bg-red-100 hover:border-red-200 transition-colors">
                 <div className="flex-1 min-w-0">
                   <h4 className="font-medium text-gray-900 truncate text-sm sm:text-base">{risk.title}</h4>
                   <div className="flex flex-col sm:flex-row sm:items-center gap-2 mt-2 sm:mt-1">
@@ -1628,23 +1653,13 @@ const FacilitatorDashboardContent = ({ stats }: { stats: FacilitatorDashboardSta
                   <span className={`px-2 py-1 text-xs rounded-full ${getRiskPriority(risk.likelihood, risk.severity).bg} ${getRiskPriority(risk.likelihood, risk.severity).color} whitespace-nowrap`}>
                     {getRiskPriority(risk.likelihood, risk.severity).label}
                   </span>
-                  <button 
-                    className="p-1.5 sm:p-2 hover:bg-red-200 rounded cursor-pointer transition-colors"
-                    title="View risk details"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      router.push(`/shared-risks?id=${risk._id}`);
-                    }}
-                  >
-                    <Eye className="w-4 h-4 text-gray-400" />
-                  </button>
                 </div>
               </div>
             ))}
             {/* Show triggered risks if no high priority risks */}
             {(stats as FacilitatorDashboardStats).highPriorityRisks?.items.length === 0 && 
              (stats as FacilitatorDashboardStats).triggeredRisks?.items.slice(0, 3).map((risk) => (
-              <div key={risk._id} className="group flex flex-col sm:flex-row sm:items-center justify-between p-3 sm:p-4 bg-orange-50 rounded-lg border border-orange-100 gap-3 sm:gap-4">
+              <div key={risk._id} {...rowOpenProps(() => openRisk(risk))} className="group flex flex-col sm:flex-row sm:items-center justify-between p-3 sm:p-4 bg-orange-50 rounded-lg border border-orange-100 gap-3 sm:gap-4 cursor-pointer hover:bg-orange-100 hover:border-orange-200 transition-colors">
                 <div className="flex-1 min-w-0">
                   <h4 className="font-medium text-gray-900 truncate text-sm sm:text-base">{risk.title}</h4>
                   <div className="flex flex-col sm:flex-row sm:items-center gap-2 mt-2 sm:mt-1">
@@ -1661,16 +1676,6 @@ const FacilitatorDashboardContent = ({ stats }: { stats: FacilitatorDashboardSta
                   <span className={`px-2 py-1 text-xs rounded-full ${getRiskPriority(risk.likelihood, risk.severity).bg} ${getRiskPriority(risk.likelihood, risk.severity).color} whitespace-nowrap`}>
                     {getRiskPriority(risk.likelihood, risk.severity).label}
                   </span>
-                  <button 
-                    className="p-1.5 sm:p-2 hover:bg-orange-200 rounded cursor-pointer transition-colors"
-                    title="View risk details"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      router.push(`/shared-risks?id=${risk._id}`);
-                    }}
-                  >
-                    <Eye className="w-4 h-4 text-gray-400" />
-                  </button>
                 </div>
               </div>
             ))}
@@ -1698,10 +1703,11 @@ const FacilitatorDashboardContent = ({ stats }: { stats: FacilitatorDashboardSta
             </div>
             <div className="space-y-3">
               {/* Show upcoming meetings */}
-              {((stats as FacilitatorDashboardStatsWithAdditional).upcomingMeetings?.items?.length || 0) > 0 ? (
-                // Show first 3 upcoming meetings
-                (stats as FacilitatorDashboardStatsWithAdditional).upcomingMeetings?.items.slice(0, 3).map((meeting: any) => (
-                  <div key={meeting._id} className="group flex flex-col sm:flex-row sm:items-start sm:justify-between p-3 sm:p-4 bg-blue-50 rounded-lg border border-blue-100 hover:bg-blue-100 transition-colors gap-3 sm:gap-2">
+              {upcomingMeetingItems.length > 0 ? (
+                // Every upcoming meeting, soonest first; scrolls past ~3 rows.
+                <div className="space-y-3 max-h-[22rem] overflow-y-auto pr-1">
+                {upcomingMeetingItems.map((meeting: any) => (
+                  <div key={meeting._id} {...rowOpenProps(() => setViewMeeting(meeting))} className="group flex flex-col sm:flex-row sm:items-start sm:justify-between p-3 sm:p-4 bg-blue-50 rounded-lg border border-blue-100 hover:bg-blue-100 hover:border-blue-200 transition-colors gap-3 sm:gap-2 cursor-pointer">
                     <div className="flex-1 min-w-0">
                       <h4 className="font-medium text-gray-900 mb-1 text-sm sm:text-base break-words">{meeting.title}</h4>
                       <div className="text-xs sm:text-sm text-gray-600 mb-2 break-words">
@@ -1738,19 +1744,10 @@ const FacilitatorDashboardContent = ({ stats }: { stats: FacilitatorDashboardSta
                       <span className="px-3 py-1 text-xs font-medium rounded-full border border-blue-200 text-blue-700 whitespace-nowrap">
                         {meeting.status}
                       </span>
-                      <button 
-                        className="p-2 hover:bg-blue-200 rounded-lg transition-colors cursor-pointer sm:opacity-0 sm:group-hover:opacity-100"
-                        title="View meeting"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          router.push('/meetings');
-                        }}
-                      >
-                        <Eye className="w-4 h-4 text-gray-500" />
-                      </button>
                     </div>
                   </div>
-                ))
+                ))}
+                </div>
               ) : (
                 // Show when no upcoming meetings
                 <div className="text-center py-6 sm:py-8 text-gray-500">
@@ -1772,7 +1769,8 @@ const FacilitatorDashboardContent = ({ stats }: { stats: FacilitatorDashboardSta
 
       {/* Upcoming Meetings section removed per user request */}
 
-
+      <MeetingViewModal meeting={viewMeeting} onClose={() => setViewMeeting(null)} />
+      <RiskViewModal risk={viewRisk} onClose={() => setViewRisk(null)} />
     </div>
   );
 };
