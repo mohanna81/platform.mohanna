@@ -1550,7 +1550,7 @@ const AdminDashboardContent = ({ stats, onRiskCreated }: { stats: any; onRiskCre
 
       <NewRiskModal
         isOpen={showNewRisk}
-        onClose={(created) => { setShowNewRisk(false); if (created) { showToast.success('Risk saved as a draft. Submit it for review from My Risks.'); onRiskCreated?.(); } }}
+        onClose={(created) => { setShowNewRisk(false); if (created === true) { showToast.success('Risk saved as a draft. Submit it for review from My Risks.'); onRiskCreated?.(); } }}
       />
     </div>
   );
@@ -1988,7 +1988,7 @@ const OrganizationDashboardContent = ({ stats, onRiskCreated }: { stats: Dashboa
       <RiskViewModal risk={viewRisk} onClose={() => setViewRisk(null)} />
       <NewRiskModal
         isOpen={showNewRisk}
-        onClose={(created) => { setShowNewRisk(false); if (created) { showToast.success('Risk saved as a draft. Submit it for review from My Risks.'); onRiskCreated?.(); } }}
+        onClose={(created) => { setShowNewRisk(false); if (created === true) { showToast.success('Risk saved as a draft. Submit it for review from My Risks.'); onRiskCreated?.(); } }}
       />
     </div>
   );
