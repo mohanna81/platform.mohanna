@@ -115,6 +115,16 @@ function timeAgo(dateStr: string): string {
   return new Date(dateStr).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
+// Rejection notices stored before they carried a deep link point at plain
+// /my-risks (the All Risks tab); send them to the Rejected tab with the
+// risk highlighted, same as new ones.
+function notificationLink(notification: AppNotification): string {
+  if (notification.type === 'risk_rejected' && notification.link === '/my-risks' && notification.entityId) {
+    return `/my-risks?tab=rejected&riskId=${encodeURIComponent(notification.entityId)}`;
+  }
+  return notification.link;
+}
+
 // ─── Notification row ────────────────────────────────────────────────────────
 
 const NotificationRow: React.FC<{
@@ -127,7 +137,7 @@ const NotificationRow: React.FC<{
     className={`flex items-start gap-3 px-4 py-3 cursor-pointer transition-colors hover:bg-gray-50 group relative ${
       !notification.read ? 'bg-blue-50/40' : ''
     }`}
-    onClick={() => onNavigate(notification.link, notification._id)}
+    onClick={() => onNavigate(notificationLink(notification), notification._id)}
   >
     {/* Unread dot */}
     {!notification.read && (

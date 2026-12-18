@@ -45,6 +45,10 @@ function MyRisksContent() {
       setActiveTab(MITIGATION_TAB);
     } else if (searchParams.get('tab') === 'owned') {
       setInitialOwnedFilter(true);
+    } else if (searchParams.get('tab') === 'rejected') {
+      // risk_rejected notifications land on the Rejected tab, with the
+      // rejected risk highlighted via riskId below.
+      setActiveTab('Rejected');
     }
     if (searchParams.get('ownership') === 'created') {
       setInitialCreatedFilter(true);
