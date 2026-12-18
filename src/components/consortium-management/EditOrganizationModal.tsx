@@ -3,6 +3,7 @@ import Button from '../common/Button';
 import InputField from '../common/InputField';
 import TextArea from '../common/TextArea';
 import Modal from '../common/Modal';
+import Dropdown from '../common/Dropdown';
 import { ORGANIZATION_TYPE_OPTIONS } from '@/lib/api/services/organizations';
 
 interface EditOrganizationModalProps {
@@ -33,6 +34,10 @@ const EditOrganizationModal: React.FC<EditOrganizationModalProps> = ({ isOpen, o
   const [description, setDescription] = React.useState(initialData.description);
   const [organizationType, setOrganizationType] = React.useState(() => splitOrgType(initialData.organization_type).organizationType);
   const [organizationTypeOther, setOrganizationTypeOther] = React.useState(() => splitOrgType(initialData.organization_type).organizationTypeOther);
+  // The searchable dropdowns below don't take part in the browser's own
+  // required-field check the plain <select>s did, so it's done on submit.
+  const [typeError, setTypeError] = React.useState('');
+  const [consortiaError, setConsortiaError] = React.useState('');
   const [consortiumIds, setConsortiumIds] = React.useState<string[]>(initialData.consortiumIds);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
@@ -48,6 +53,11 @@ const EditOrganizationModal: React.FC<EditOrganizationModalProps> = ({ isOpen, o
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const missingType = !organizationType;
+    const missingConsortia = consortiumIds.length === 0;
+    setTypeError(missingType ? 'Select an organization type' : '');
+    setConsortiaError(missingConsortia ? 'Add at least one consortium' : '');
+    if (missingType || missingConsortia) return;
     setIsSubmitting(true);
     try {
       const resolvedType = organizationType === 'Other' ? organizationTypeOther.trim() : organizationType;
@@ -88,18 +98,16 @@ const EditOrganizationModal: React.FC<EditOrganizationModalProps> = ({ isOpen, o
         </div>
         <div>
           <label className="block text-sm font-semibold text-gray-900 mb-1">Organization Type</label>
-          <select
-            className="w-full border border-gray-200 rounded-md px-3 py-2 text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-yellow-200 disabled:opacity-50 disabled:cursor-not-allowed"
+          <Dropdown
+            placeholder="Select organization type"
+            options={ORGANIZATION_TYPE_OPTIONS.map(opt => ({ value: opt, label: opt }))}
             value={organizationType}
-            onChange={e => setOrganizationType(e.target.value)}
-            required
+            onChange={(v) => { setOrganizationType(v); setTypeError(''); }}
             disabled={isSubmitting}
-          >
-            <option value="" disabled>Select organization type</option>
-            {ORGANIZATION_TYPE_OPTIONS.map(opt => (
-              <option key={opt} value={opt}>{opt}</option>
-            ))}
-          </select>
+            error={typeError}
+            searchable
+            fullWidth
+          />
           {organizationType === 'Other' && (
             <div className="mt-2">
               <InputField
@@ -127,21 +135,19 @@ const EditOrganizationModal: React.FC<EditOrganizationModalProps> = ({ isOpen, o
         </div>
         <div>
           <label className="block text-sm font-semibold text-gray-900 mb-1">Consortium Memberships</label>
-          <select
-            className="w-full border border-gray-200 rounded-md px-3 py-2 text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-yellow-200 disabled:opacity-50 disabled:cursor-not-allowed"
+          <Dropdown
+            placeholder="Select consortia to add"
+            options={consortiumOptions.filter(opt => !consortiumIds.includes(opt.value))}
             value=""
-            onChange={e => {
-              const v = e.target.value;
+            onChange={(v) => {
               if (v && !consortiumIds.includes(v)) setConsortiumIds([...consortiumIds, v]);
+              setConsortiaError('');
             }}
-            required={consortiumIds.length === 0}
             disabled={isSubmitting}
-          >
-            <option value="">Select consortia to add</option>
-            {consortiumOptions.filter(opt => !consortiumIds.includes(opt.value)).map(opt => (
-              <option key={opt.value} value={opt.value}>{opt.label}</option>
-            ))}
-          </select>
+            error={consortiaError}
+            searchable
+            fullWidth
+          />
           {consortiumIds.length > 0 && (
             <div className="mt-2 space-y-1">
               {consortiumIds.map((consortiumId, index) => {

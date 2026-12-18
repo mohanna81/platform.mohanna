@@ -156,6 +156,7 @@ const AddOrganizationToConsortium: React.FC<AddOrganizationToConsortiumProps> = 
             options={organizations.map(org => ({ value: org._id || org.id, label: org.name }))}
             value={selectedOrganization}
             onChange={(v) => { setSelectedOrganization(v); setSelectedConsortium(''); }}
+            searchable
             fullWidth
           />
         </div>
@@ -172,6 +173,7 @@ const AddOrganizationToConsortium: React.FC<AddOrganizationToConsortiumProps> = 
               })}
             value={selectedConsortium}
             onChange={setSelectedConsortium}
+            searchable
             fullWidth
           />
         </div>
