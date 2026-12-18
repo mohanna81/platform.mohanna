@@ -136,4 +136,72 @@ export const MeetingViewModal = ({ meeting, onClose }: { meeting: any | null; on
     </Modal>
   );
 };
+// Same rules as the Action Items page (app/action-items/page.tsx), so the
+// modal never disagrees with the card for the same item.
+const assigneeNames = (item: any): string[] => {
+  const n = (v: any) => (v && typeof v === 'object' ? v.name || '' : '');
+  if (Array.isArray(item.organizationUser) && item.organizationUser.length > 0) {
+    return item.organizationUser.map(n).filter(Boolean);
+  }
+  const names: string[] = [];
+  if (n(item.assignTo)) names.push(n(item.assignTo));
+  (Array.isArray(item.additionalAssignees) ? item.additionalAssignees : []).forEach((a: any) => {
+    const name = n(a);
+    if (name && !names.includes(name)) names.push(name);
+  });
+  return names;
+};
+
+const localDay = (dateStr?: string) => {
+  if (!dateStr) return '';
+  const d = new Date(dateStr);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+const displayStatus = (item: any): { status: string; days: number | null } => {
+  if (!item.implementationDate) return { status: item.status, days: null };
+  const days = Math.ceil((new Date(item.implementationDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+  if (item.status === 'Complete') return { status: item.status, days };
+  if (days < 0 || (days <= 2 && item.status === 'In Progress')) return { status: 'At Risk', days };
+  return { status: item.status, days };
+};
+
+export const ActionItemViewModal = ({ item, onClose }: { item: any | null; onClose: () => void }) => {
+  if (!item) return null;
+  const { status, days } = displayStatus(item);
+  const relatedRisks: string[] = Array.isArray(item.relatedRisks) && item.relatedRisks.length > 0
+    ? item.relatedRisks.map((r: any) => r?.title).filter(Boolean)
+    : item.relatedRisk && typeof item.relatedRisk === 'object'
+      ? [item.relatedRisk.title || item.relatedRisk.name].filter(Boolean)
+      : [];
+  const consortium = Array.isArray(item.consortium) ? namesOf(item.consortium) : nameOf(item.consortium);
+  const dueNote = days === null || status === 'Complete' ? ''
+    : days < 0 ? ` (${-days} day${days === -1 ? '' : 's'} overdue)`
+    : days === 0 ? ' (due today)'
+    : ` (${days} day${days === 1 ? '' : 's'} left)`;
+
+  return (
+    <Modal isOpen onClose={onClose} title="Action Item Details" size="xl" showCloseButton>
+      <div className="space-y-4 text-black">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <Field label="Title" wide>{item.title}</Field>
+          <Field label="Description" wide>{item.description}</Field>
+          <Field label="Status">{status}</Field>
+          <Field label="Due Date">{item.implementationDate ? `${localDay(item.implementationDate)}${dueNote}` : ''}</Field>
+          <Field label="Assigned To" wide>{assigneeNames(item).join(', ') || 'Unassigned'}</Field>
+          <Field label="Organizations">{namesOf(item.organization)}</Field>
+          <Field label="Consortium">{consortium}</Field>
+          <Field label="Related Risks" wide>
+            {relatedRisks.length > 0 ? (
+              <ul className="list-disc ml-4 space-y-1">{relatedRisks.map((t, i) => <li key={i}>{t}</li>)}</ul>
+            ) : ''}
+          </Field>
+          <Field label="Created By">{nameOf(item.createdBy)}</Field>
+          {/* UTC calendar day, as on the Action Items cards. */}
+          <Field label="Created">{item.createdAt ? String(item.createdAt).slice(0, 10) : ''}</Field>
+        </div>
+      </div>
+    </Modal>
+  );
+};
 /* eslint-enable @typescript-eslint/no-explicit-any */

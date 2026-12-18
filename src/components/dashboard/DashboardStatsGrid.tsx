@@ -14,7 +14,7 @@ import { roleHelpers } from '@/lib/utils/authStorage';
 import Loader from '@/components/common/Loader';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { useConsortium } from '@/lib/context/ConsortiumContext';
-import { RiskViewModal, MeetingViewModal } from './DashboardDetailModals';
+import { RiskViewModal, MeetingViewModal, ActionItemViewModal } from './DashboardDetailModals';
 import { formatDateTimeRangeWithTimezone } from '@/lib/utils/timezone';
 import NewRiskModal from '@/components/my-risks/NewRiskModal';
 
@@ -85,6 +85,7 @@ interface AdditionalDashboardData {
   upcomingMeetingItems?: any[];
   sharedRiskRecords?: any[];
   riskRecords?: any[];
+  actionItemRecords?: any[];
 }
 
 const sortMeetingsSoonestFirst = (meetings: any[]) =>
@@ -817,7 +818,8 @@ const DashboardStatsGrid = () => {
             upcomingMeetings: upcomingMeetings.length,
             // Soonest first, for the dashboard's Upcoming Meetings list.
             upcomingMeetingItems: sortMeetingsSoonestFirst(upcomingMeetings),
-            sharedRiskRecords: sharedRisks
+            sharedRiskRecords: sharedRisks,
+            actionItemRecords: userActionItems
         };
         
         (mappedData as DashboardStatsWithAdditional).additionalData = additionalData;
@@ -1794,6 +1796,8 @@ const OrganizationDashboardContent = ({ stats, onRiskCreated }: { stats: Dashboa
   const [viewRisk, setViewRisk] = React.useState<any | null>(null);
   const upcomingMeetingItems = (stats as DashboardStatsWithAdditional).additionalData?.upcomingMeetingItems || [];
   const sharedRiskRecords = (stats as DashboardStatsWithAdditional).additionalData?.sharedRiskRecords || [];
+  const actionItemRecords = (stats as DashboardStatsWithAdditional).additionalData?.actionItemRecords || [];
+  const [viewActionItem, setViewActionItem] = React.useState<any | null>(null);
 
   React.useEffect(() => {
     const fetchOrgMitigationStats = async () => {
@@ -1955,7 +1959,7 @@ const OrganizationDashboardContent = ({ stats, onRiskCreated }: { stats: Dashboa
           </div>
           <div className="space-y-3">
             {stats.pendingActionItems.items.slice(0, 5).map((item) => (
-              <div key={item._id} className="group flex items-start justify-between p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors cursor-pointer border border-transparent hover:border-gray-200">
+              <div key={item._id} {...rowOpenProps(() => setViewActionItem(actionItemRecords.find((r: any) => r._id === item._id) || item))} className="group flex items-start justify-between p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors cursor-pointer border border-transparent hover:border-gray-200">
                 <div className="flex-1 min-w-0">
                   <h4 className="font-medium text-gray-900 mb-1 truncate">{item.title}</h4>
                   <p className="text-sm text-gray-600 mb-2">{item.description}</p>
@@ -1986,6 +1990,7 @@ const OrganizationDashboardContent = ({ stats, onRiskCreated }: { stats: Dashboa
 
       <MeetingViewModal meeting={viewMeeting} onClose={() => setViewMeeting(null)} />
       <RiskViewModal risk={viewRisk} onClose={() => setViewRisk(null)} />
+      <ActionItemViewModal item={viewActionItem} onClose={() => setViewActionItem(null)} />
       <NewRiskModal
         isOpen={showNewRisk}
         onClose={(created) => { setShowNewRisk(false); if (created === true) { showToast.success('Risk saved as a draft. Submit it for review from My Risks.'); onRiskCreated?.(); } }}
