@@ -118,6 +118,9 @@ export interface AdminDashboardApiResponse {
         status: string;
         triggerStatus: string;
       }>;
+      /** Full counts -- highPriority/triggered above are capped at 10. */
+      highPriorityCount?: number;
+      triggeredCount?: number;
     };
     meetings: {
       all: Array<{
@@ -143,6 +146,8 @@ export interface AdminDashboardApiResponse {
         implementationDate: string;
       }>;
       statusBreakdown: RiskBreakdown[];
+      /** Full count -- overdue below is capped at 10. */
+      overdueCount?: number;
       overdue: Array<{
         _id: string;
         title: string;
@@ -200,6 +205,8 @@ export interface AdminDashboardStats {
   highPriorityRisks: number;
   triggeredRisks: number;
   overdueActionItems: number;
+  /** Action items not yet Complete (In Progress + At Risk). */
+  openActionItems: number;
   activeConsortia: number;
   inactiveConsortia: number;
   recentUsers: UsersByRole[];
@@ -233,9 +240,17 @@ export const adminDashboardService = {
 
       // Calculate derived metrics from the API data
       const pendingReviewRisks = apiData.breakdowns.riskStatus.find((status: RiskBreakdown) => status._id === 'Pending')?.count || 0;
-      const highPriorityRisks = apiData.risks.highPriority?.length || 0;
-      const triggeredRisks = apiData.risks.triggered?.length || 0;
-      const overdueActionItems = apiData.actionItems.overdue?.length || 0;
+      // The lists are capped at 10 for display, so counting them maxed every
+      // counter out at 10. Prefer the backend's full counts (falling back to
+      // list length for a backend that doesn't send them yet).
+      const highPriorityRisks = apiData.risks.highPriorityCount ?? apiData.risks.highPriority?.length ?? 0;
+      const triggeredRisks = apiData.risks.triggeredCount ?? apiData.risks.triggered?.length ?? 0;
+      const overdueActionItems = apiData.actionItems.overdueCount ?? apiData.actionItems.overdue?.length ?? 0;
+      // The "In Progress Action Items" card used systemOverview.totalActionItems,
+      // which counts every action item including Complete ones.
+      const openActionItems = (apiData.breakdowns.actionItemStatus || [])
+        .filter((status: RiskBreakdown) => status._id !== 'Complete')
+        .reduce((sum: number, status: RiskBreakdown) => sum + (status.count || 0), 0);
       const activeConsortia = apiData.breakdowns.consortiumStatus.find((status: RiskBreakdown) => status._id === 'Active')?.count || 0;
       const inactiveConsortia = apiData.systemOverview.totalConsortia - activeConsortia;
 
@@ -246,6 +261,7 @@ export const adminDashboardService = {
         highPriorityRisks,
         triggeredRisks,
         overdueActionItems,
+        openActionItems,
         activeConsortia,
         inactiveConsortia,
         recentUsers: apiData.users.byRole,

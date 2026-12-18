@@ -815,7 +815,9 @@ const DashboardStatsGrid = () => {
           // Add additional data for enhanced dashboard features
         const additionalData = {
             totalRisks: myRisks.length, // Only show user's own risks, not shared risks
-            totalActionItems: userActionItems.length,
+            // Feeds the "In Progress Action Items" card -- only items not yet
+            // Complete (In Progress + At Risk); completed ones used to be counted too.
+            totalActionItems: userActionItems.filter((item: any) => item.status !== 'Complete').length,
             upcomingMeetings: upcomingMeetings.length,
             // Soonest first, for the dashboard's Upcoming Meetings list.
             upcomingMeetingItems: sortMeetingsSoonestFirst(upcomingMeetings),
@@ -906,6 +908,7 @@ const DashboardStatsGrid = () => {
             highPriorityRisks: adminResponse.data.highPriorityRisks,
             triggeredRisks: adminResponse.data.triggeredRisks,
             overdueActionItems: adminResponse.data.overdueActionItems,
+            openActionItems: adminResponse.data.openActionItems,
             activeConsortia: adminResponse.data.activeConsortia,
             inactiveConsortia: adminResponse.data.inactiveConsortia,
             recentUsers: adminResponse.data.recentUsers,
@@ -1244,10 +1247,12 @@ const DashboardStatsGrid = () => {
             )}
           </div>
           <div className="text-3xl font-bold mb-1 text-green-600">
-            {hasAdminPrivileges 
-              ? (stats as any).systemOverview?.totalActionItems || 0
-              : roleHelpers.isOrganization() 
-                ? (stats as DashboardStatsWithAdditional).additionalData?.totalActionItems || (stats as any).pendingActionItems?.count || 0
+            {hasAdminPrivileges
+              ? (stats as any).openActionItems ?? 0
+              : roleHelpers.isOrganization()
+                // `??`, not `||`: 0 open items is a real value -- `||` fell
+                // back to the full assigned count (completed items included).
+                ? (stats as DashboardStatsWithAdditional).additionalData?.totalActionItems ?? (stats as any).pendingActionItems?.count ?? 0
               : isFacilitator 
                   ? (stats as FacilitatorDashboardStatsWithAdditional).additionalData?.upcomingMeetings || 0
                   : (stats as any).pendingActionItems?.count || 0
@@ -1326,6 +1331,9 @@ const AdminDashboardContent = ({ stats, onDataChanged }: { stats: any; onDataCha
   const highPriorityRisks = stats.highPriorityRisks || 0;
   const triggeredRisks = stats.triggeredRisks || 0;
   const overdueActionItems = stats.overdueActionItems || 0;
+  // Pending/Active = open (not Complete) items that aren't overdue. This used
+  // to be total minus overdue, which counted completed items as active.
+  const openNotOverdueActionItems = Math.max(0, (stats.openActionItems ?? 0) - overdueActionItems);
 
   return (
     <div className="space-y-6">
@@ -1419,7 +1427,7 @@ const AdminDashboardContent = ({ stats, onDataChanged }: { stats: any; onDataCha
             </div>
             <div className="flex items-center justify-between">
               <span className="text-sm text-gray-600">Pending</span>
-              <span className="font-semibold text-yellow-600">{(stats.systemOverview?.totalActionItems || 0) - overdueActionItems}</span>
+              <span className="font-semibold text-yellow-600">{openNotOverdueActionItems}</span>
             </div>
             <div className="pt-2 border-t border-gray-100">
               <div className="text-sm text-gray-600 mb-2">Action Item Summary</div>
@@ -1430,7 +1438,7 @@ const AdminDashboardContent = ({ stats, onDataChanged }: { stats: any; onDataCha
                   </div>
                 <div className="flex items-center justify-between">
                   <span className="text-xs text-gray-500">Active</span>
-                  <span className="text-xs font-medium">{(stats.systemOverview?.totalActionItems || 0) - overdueActionItems}</span>
+                  <span className="text-xs font-medium">{openNotOverdueActionItems}</span>
                 </div>
               </div>
             </div>
@@ -1540,7 +1548,7 @@ const AdminDashboardContent = ({ stats, onDataChanged }: { stats: any; onDataCha
               </div>
               <div className="flex items-center gap-2 ml-3 flex-shrink-0">
               <span className="px-3 py-1 text-xs font-medium rounded-full border border-blue-200 text-blue-700">
-                {(stats.systemOverview?.totalActionItems || 0) - overdueActionItems} items
+                {openNotOverdueActionItems} items
                 </span>
               </div>
             </div>
