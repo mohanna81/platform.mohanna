@@ -2,6 +2,7 @@
 import React from 'react';
 import Modal from '@/components/common/Modal';
 import { formatDateTimeRangeWithTimezone } from '@/lib/utils/timezone';
+import MitigationStatusView from '@/components/common/MitigationStatusView';
 
 // View-only detail modals opened from the dashboard's lists. They render the
 // record exactly as the list API returned it and offer no actions, so
@@ -32,9 +33,6 @@ export const RiskViewModal = ({ risk, onClose }: { risk: any | null; onClose: ()
   const likelihood = parseInt(risk.likelihood) || 0;
   const severity = parseInt(risk.severity) || 0;
   const ranking = likelihood && severity ? String(likelihood * severity) : '';
-  const roles = Array.isArray(risk.orgRoles)
-    ? risk.orgRoles.filter((r: any) => r?.role && nameOf(r.organization))
-    : [];
 
   return (
     <Modal isOpen onClose={onClose} title="Risk Details" size="xl" showCloseButton>
@@ -54,15 +52,14 @@ export const RiskViewModal = ({ risk, onClose }: { risk: any | null; onClose: ()
           <Field label="Preventive Measures" wide>{risk.preventiveMeasures}</Field>
           <Field label="Reactive Measures" wide>{risk.reactiveMeasures}</Field>
           <Field label="Consortium" wide>{namesOf(risk.consortium)}</Field>
-          <Field label="Organization Roles" wide>
-            {roles.length > 0
-              ? roles.map((r: any, i: number) => (
-                  <div key={i}>
-                    <span className="font-semibold">{nameOf(r.organization)}:</span> {r.role}
-                  </div>
-                ))
-              : ''}
-          </Field>
+          {/* Same read-only view as the Shared Risks details: each
+              organization's measures with their current status. */}
+          <div className="md:col-span-2">
+            <div className="font-semibold text-gray-900 mb-1 text-sm">Organization Roles &amp; Mitigation Status</div>
+            <div className="bg-gray-50 p-3 rounded-lg">
+              <MitigationStatusView riskId={risk._id} orgRoles={risk.orgRoles} />
+            </div>
+          </div>
           <Field label="Created At">{risk.createdAt ? new Date(risk.createdAt).toLocaleString() : ''}</Field>
           <Field label="Last Updated">{risk.updatedAt ? new Date(risk.updatedAt).toLocaleString() : ''}</Field>
         </div>
