@@ -9,7 +9,7 @@ import { canViewUser, normalizeRole } from '@/lib/utils/roleHierarchy';
 import EditUserModal from './EditUserModal';
 import ConfirmationModal from '@/components/common/ConfirmationModal';
 import { fetchConsortiaByRole } from '@/lib/api/services/consortia';
-import { fetchOrganizationsByRole, Organization } from '@/lib/api/services/organizations';
+import { fetchOrganizationsByRole, Organization, organizationsService } from '@/lib/api/services/organizations';
 import { Consortium } from '@/lib/api/services/consortia';
 
 interface UsersTableProps {
@@ -34,6 +34,11 @@ const UsersTable: React.FC<UsersTableProps> = ({ refreshKey }) => {
   const [roleOptions, setRoleOptions] = useState<{ value: string; label: string }[]>([]);
   const [organizationOptions, setOrganizationOptions] = useState<{ value: string; label: string }[]>([]);
   const [consortiumOptions, setConsortiumOptions] = useState<{ value: string; label: string }[]>([]);
+  // Organization names by id for the Organization column and search --
+  // GET /users returns each user's organizations as ids only. Uses the
+  // full organization list (not the role-scoped options above) so a
+  // visible user's organization always has a name.
+  const [orgNameById, setOrgNameById] = useState<Map<string, string>>(new Map());
 
   // Check if user is Admin or Super User
   const canDelete = currentUser && (currentUser.role === 'Admin' || currentUser.role === 'Super_user');
@@ -60,6 +65,13 @@ const UsersTable: React.FC<UsersTableProps> = ({ refreshKey }) => {
           label: c.name,
         }))
       );
+
+      // Organization names for the table (all organizations)
+      organizationsService.getOrganizations().then((res) => {
+        if (res.success && Array.isArray(res.data?.data)) {
+          setOrgNameById(new Map(res.data.data.map((o: Organization) => [String(o.id || o._id), o.name])));
+        }
+      }).catch(() => { /* the column falls back to a dash */ });
 
       // Fetch organizations
       const organizations = await fetchOrganizationsByRole(currentUser);
@@ -235,11 +247,18 @@ const UsersTable: React.FC<UsersTableProps> = ({ refreshKey }) => {
   // visibility filter above -- matches the search box every other
   // Consortium Management tab (Organizations, Active/Closed Consortia)
   // already has, which this one was missing entirely.
+  const orgNamesOf = (u: User): string[] =>
+    (u.organizations || [])
+      .map((o) => orgNameById.get(String(typeof o === 'object' && o !== null ? (o as { id?: string; _id?: string }).id || (o as { _id?: string })._id : o)) || '')
+      .filter(Boolean);
+
   const searchedUsers = filteredUsers.filter(u => {
     if (roleFilter && normalizeRole(u.role) !== roleFilter) return false;
     const term = search.trim().toLowerCase();
     if (!term) return true;
-    return u.name?.toLowerCase().includes(term) || u.email?.toLowerCase().includes(term);
+    return u.name?.toLowerCase().includes(term)
+      || u.email?.toLowerCase().includes(term)
+      || orgNamesOf(u).some(n => n.toLowerCase().includes(term));
   });
 
   // Calculate pagination
@@ -312,7 +331,8 @@ const UsersTable: React.FC<UsersTableProps> = ({ refreshKey }) => {
         <div className="flex flex-col sm:flex-row gap-3 p-4 border-b border-gray-200">
           <input
             type="text"
-            placeholder="Search users by name or email..."
+            placeholder="Search users by name, email or organization..."
+            autoComplete="off"
             value={search}
             onChange={e => { setSearch(e.target.value); setCurrentPage(1); }}
             className="w-full sm:w-72 border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#2a9d8f]/40"
@@ -354,6 +374,9 @@ const UsersTable: React.FC<UsersTableProps> = ({ refreshKey }) => {
                   Email
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Organization
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Role
                 </th>
                 {!isOrgUser && (
@@ -390,6 +413,9 @@ const UsersTable: React.FC<UsersTableProps> = ({ refreshKey }) => {
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="text-sm text-gray-900">{user.email}</div>
+                  </td>
+                  <td className="px-6 py-4">
+                    <div className="text-sm text-gray-900 max-w-[16rem]">{orgNamesOf(user).join(', ') || '—'}</div>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="text-sm text-gray-900 flex items-center gap-1.5">
