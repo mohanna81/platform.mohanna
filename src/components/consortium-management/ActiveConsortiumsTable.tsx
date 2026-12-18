@@ -112,7 +112,7 @@ const ActiveConsortiaTable = ({ refreshKey }: ActiveConsortiaTableProps) => {
           <tr className="text-gray-500 text-xs md:text-sm">
             <th className="font-medium py-2 px-2">Name</th>
             <th className="font-medium py-2 px-2">Status</th>
-            <th className="font-medium py-2 px-2">Created</th>
+            <th className="font-medium py-2 px-2">Start Date</th>
             <th className="font-medium py-2 px-2 text-right">Actions</th>
           </tr>
         </thead>
@@ -155,7 +155,7 @@ const ActiveConsortiaTable = ({ refreshKey }: ActiveConsortiaTableProps) => {
                     </span>
                   )}
                 </td>
-                <td className="py-3 px-2 text-gray-700">{c.createdAt ? new Date(c.createdAt).toLocaleDateString() : '-'}</td>
+                <td className="py-3 px-2 text-gray-700">{c.startDate ? new Date(c.startDate).toLocaleDateString(undefined, { timeZone: 'UTC' }) : '-'}</td>
                 <td className="py-3 px-2 text-right flex items-center gap-4 justify-end">
                   <Link href={`/consortiums/${c._id || c.id}`}>
                     <button className="flex items-center gap-1 text-gray-700 hover:text-black text-sm font-medium cursor-pointer">

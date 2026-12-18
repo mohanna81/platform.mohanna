@@ -81,7 +81,7 @@ const ClosedConsortiaTable = ({ refreshKey }: ClosedConsortiaTableProps) => {
           <tr className="text-gray-500 text-xs md:text-sm">
             <th className="font-medium py-2 px-2">Name</th>
             <th className="font-medium py-2 px-2">Status</th>
-            <th className="font-medium py-2 px-2">Created</th>
+            <th className="font-medium py-2 px-2">Start Date</th>
             <th className="font-medium py-2 px-2 text-right">Actions</th>
           </tr>
         </thead>
@@ -100,7 +100,7 @@ const ClosedConsortiaTable = ({ refreshKey }: ClosedConsortiaTableProps) => {
                   </span>
                 </td>
                 <td className="py-3 px-2 text-gray-700">
-                  {c.createdAt ? new Date(c.createdAt).toLocaleDateString() : '-'}
+                  {c.startDate ? new Date(c.startDate).toLocaleDateString(undefined, { timeZone: 'UTC' }) : '-'}
                 </td>
                 <td className="py-3 px-2 text-right flex items-center gap-4 justify-end">
                   <Link href={`/consortiums/${c._id || c.id}`}>
