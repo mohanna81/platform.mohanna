@@ -50,6 +50,13 @@ const TYPE_ICON: Record<NotificationType, React.ReactNode> = {
       </svg>
     </span>
   ),
+  action_item_complete: (
+    <span className="flex items-center justify-center w-8 h-8 rounded-full bg-emerald-100">
+      <svg className="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+    </span>
+  ),
   action_item_comment: (
     <span className="flex items-center justify-center w-8 h-8 rounded-full bg-sky-100">
       <svg className="w-4 h-4 text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
