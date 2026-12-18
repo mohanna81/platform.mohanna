@@ -14,6 +14,8 @@ import { roleHelpers } from '@/lib/utils/authStorage';
 import Loader from '@/components/common/Loader';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { useConsortium } from '@/lib/context/ConsortiumContext';
+import { RiskViewModal, MeetingViewModal } from './DashboardDetailModals';
+import { formatDateTimeRangeWithTimezone } from '@/lib/utils/timezone';
 
 // Type for API risk data that needs conversion
 interface ApiRiskData {
@@ -77,6 +79,10 @@ interface AdditionalDashboardData {
   thisWeekMeetings?: number;
   physicalMeetings?: number;
   virtualMeetings?: number;
+  // Full API records behind the Organization dashboard's lists, for the
+  // view-only detail modals (the converted list items drop names).
+  upcomingMeetingItems?: any[];
+  sharedRiskRecords?: any[];
 }
 
 // Extended types for stats with additional data
@@ -786,7 +792,13 @@ const DashboardStatsGrid = () => {
         const additionalData = {
             totalRisks: myRisks.length, // Only show user's own risks, not shared risks
             totalActionItems: userActionItems.length,
-            upcomingMeetings: upcomingMeetings.length
+            upcomingMeetings: upcomingMeetings.length,
+            // Soonest first, for the dashboard's Upcoming Meetings list.
+            upcomingMeetingItems: [...upcomingMeetings].sort(
+              (a: any, b: any) => new Date(a.date).getTime() - new Date(b.date).getTime()
+                || String(a.startTime || '').localeCompare(String(b.startTime || ''))
+            ),
+            sharedRiskRecords: sharedRisks
         };
         
         (mappedData as DashboardStatsWithAdditional).additionalData = additionalData;
@@ -1771,6 +1783,11 @@ const OrganizationDashboardContent = ({ stats }: { stats: DashboardStats }) => {
   const { user: orgUser } = useAuth();
   const [orgMitigationStats, setOrgMitigationStats] = React.useState<import('@/lib/api/services/mitigationTracking').TrackingStats | null>(null);
   const [orgMitigationLoading, setOrgMitigationLoading] = React.useState(true);
+  // View-only detail modals for the meeting/risk lists below.
+  const [viewMeeting, setViewMeeting] = React.useState<any | null>(null);
+  const [viewRisk, setViewRisk] = React.useState<any | null>(null);
+  const upcomingMeetingItems = (stats as DashboardStatsWithAdditional).additionalData?.upcomingMeetingItems || [];
+  const sharedRiskRecords = (stats as DashboardStatsWithAdditional).additionalData?.sharedRiskRecords || [];
 
   React.useEffect(() => {
     const fetchOrgMitigationStats = async () => {
@@ -1840,17 +1857,29 @@ const OrganizationDashboardContent = ({ stats }: { stats: DashboardStats }) => {
             <Calendar className="w-5 h-5 text-gray-400" />
           </div>
           <div className="space-y-3">
-            {(stats as DashboardStatsWithAdditional).additionalData?.upcomingMeetings ? (
-              // Show message when there are upcoming meetings
-              <div className="text-center py-8">
-                <Calendar className="w-12 h-12 text-blue-400 mx-auto mb-3" />
-                <p className="text-gray-600 font-medium">
-                  You have {(stats as DashboardStatsWithAdditional).additionalData?.upcomingMeetings} upcoming meetings
-                </p>
-                <p className="text-sm text-gray-500 mt-1">
-                  Check your calendar for details
-                </p>
-                </div>
+            {upcomingMeetingItems.length > 0 ? (
+              // Every upcoming meeting, soonest first; scrolls past ~4 rows.
+              <div className="space-y-3 max-h-[22rem] overflow-y-auto pr-1">
+                {upcomingMeetingItems.map((meeting: any) => (
+                  <button
+                    type="button"
+                    key={meeting._id}
+                    onClick={() => setViewMeeting(meeting)}
+                    className="w-full text-left flex items-start justify-between p-4 bg-blue-50 rounded-lg hover:bg-blue-100 transition-colors cursor-pointer border border-transparent hover:border-blue-200"
+                  >
+                    <div className="flex-1 min-w-0">
+                      <h4 className="font-medium text-gray-900 truncate">{meeting.title}</h4>
+                      <p className="text-sm text-gray-600 mt-1">
+                        {meeting.date ? formatDateTimeRangeWithTimezone(meeting.date, meeting.startTime, meeting.endTime, meeting.timezone) : ''}
+                        {meeting.meetingType ? ` • ${meeting.meetingType}` : ''}
+                      </p>
+                    </div>
+                    <span className="ml-3 flex-shrink-0 px-3 py-1 text-xs font-medium rounded-full border border-blue-200 text-blue-700 bg-white">
+                      {meeting.status}
+                    </span>
+                  </button>
+                ))}
+              </div>
             ) : (
               // Show message when no upcoming meetings
               <div className="text-center py-8">
@@ -1878,7 +1907,12 @@ const OrganizationDashboardContent = ({ stats }: { stats: DashboardStats }) => {
           </div>
           <div className="space-y-3">
             {stats.sharedRisks.items.slice(0, 3).map((risk) => (
-              <div key={risk._id} className="group flex items-start justify-between p-4 bg-blue-50 rounded-lg hover:bg-blue-100 transition-colors cursor-pointer border border-transparent hover:border-blue-200">
+              <button
+                type="button"
+                key={risk._id}
+                onClick={() => setViewRisk(sharedRiskRecords.find((r: any) => r._id === risk._id) || risk)}
+                className="w-full text-left group flex items-start justify-between p-4 bg-blue-50 rounded-lg hover:bg-blue-100 transition-colors cursor-pointer border border-transparent hover:border-blue-200"
+              >
                 <div className="flex-1 min-w-0">
                   <h4 className="font-medium text-gray-900 truncate">{risk.title}</h4>
                   <p className="text-sm text-gray-600 mt-1">{risk.category}</p>
@@ -1888,7 +1922,7 @@ const OrganizationDashboardContent = ({ stats }: { stats: DashboardStats }) => {
                     {risk.status}
                   </span>
                 </div>
-              </div>
+              </button>
             ))}
             {stats.sharedRisks.items.length === 0 && (
               <div className="text-center py-8 text-gray-500">
@@ -1943,6 +1977,9 @@ const OrganizationDashboardContent = ({ stats }: { stats: DashboardStats }) => {
       )}
 
       {/* Upcoming Meetings section removed per user request */}
+
+      <MeetingViewModal meeting={viewMeeting} onClose={() => setViewMeeting(null)} />
+      <RiskViewModal risk={viewRisk} onClose={() => setViewRisk(null)} />
     </div>
   );
 };
