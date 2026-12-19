@@ -7,6 +7,7 @@ import PageSizeSelector from '@/components/common/PageSizeSelector';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { canViewUser, normalizeRole } from '@/lib/utils/roleHierarchy';
 import EditUserModal from './EditUserModal';
+import AdminSetPasswordModal from './AdminSetPasswordModal';
 import ConfirmationModal from '@/components/common/ConfirmationModal';
 import { fetchConsortiaByRole } from '@/lib/api/services/consortia';
 import { fetchOrganizationsByRole, Organization, organizationsService } from '@/lib/api/services/organizations';
@@ -31,6 +32,7 @@ const UsersTable: React.FC<UsersTableProps> = ({ refreshKey }) => {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [userToDelete, setUserToDelete] = useState<User | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [passwordUser, setPasswordUser] = useState<User | null>(null);
   const [roleOptions, setRoleOptions] = useState<{ value: string; label: string }[]>([]);
   const [organizationOptions, setOrganizationOptions] = useState<{ value: string; label: string }[]>([]);
   const [consortiumOptions, setConsortiumOptions] = useState<{ value: string; label: string }[]>([]);
@@ -454,6 +456,19 @@ const UsersTable: React.FC<UsersTableProps> = ({ refreshKey }) => {
                           Edit
                         </button>
                       )}
+                      {canEditUsers && (normalizeRole(user.role) !== 'Super_user' || normalizeRole(currentUser?.role || '') === 'Super_user') && (
+                        <button
+                          className="flex items-center gap-1 text-gray-700 hover:text-black text-sm font-medium cursor-pointer"
+                          onClick={() => setPasswordUser(user)}
+                          title="Set a new password and email it to this user"
+                        >
+                          <svg width="16" height="16" fill="none" viewBox="0 0 24 24">
+                            <rect x="4" y="11" width="16" height="10" rx="2" stroke="currentColor" strokeWidth="2"/>
+                            <path stroke="currentColor" strokeWidth="2" strokeLinecap="round" d="M8 11V7a4 4 0 0 1 8 0v4"/>
+                          </svg>
+                          Change Password
+                        </button>
+                      )}
                       {canDelete && (
                         <button
                           className="flex items-center gap-1 text-red-600 hover:text-red-800 text-sm font-medium cursor-pointer"
@@ -508,6 +523,13 @@ const UsersTable: React.FC<UsersTableProps> = ({ refreshKey }) => {
         roleOptions={roleOptions}
         organizationOptions={organizationOptions}
         consortiumOptions={consortiumOptions}
+      />
+
+      {/* Admin: change a user's password (emailed to them immediately) */}
+      <AdminSetPasswordModal
+        isOpen={!!passwordUser}
+        onClose={() => setPasswordUser(null)}
+        user={passwordUser}
       />
 
       {/* Delete Confirmation Modal */}

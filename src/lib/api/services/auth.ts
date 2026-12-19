@@ -259,6 +259,15 @@ export const userService = {
     return apiClient.delete(`/users/${id}`);
   },
 
+  // Admin/Super_user only: set another user's password; the backend emails
+  // the new password to that user immediately.
+  async adminSetPassword(id: string, newPassword: string) {
+    return apiClient.post<{ success: boolean; emailSent: boolean; message: string }>(
+      `/users/${id}/admin-set-password`,
+      { newPassword }
+    );
+  },
+
   async switchRole(roleAssignmentId: string) {
     return apiClient.post<{ success: boolean; message: string; role: string; consortia: string[] }>(
       '/users/switch-role',
