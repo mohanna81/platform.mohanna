@@ -1299,28 +1299,32 @@ const AdminDashboardContent = ({ stats, onDataChanged }: { stats: any; onDataCha
   const [adminMitigationStats, setAdminMitigationStats] = React.useState<import('@/lib/api/services/mitigationTracking').TrackingStats | null>(null);
   const [adminMitigationLoading, setAdminMitigationLoading] = React.useState(true);
 
+  // Follows the header consortium filter: the selected consortia, or every
+  // consortium the Admin can see when nothing is selected.
+  const { effectiveConsortiumIds: adminConsortiumIds, consortiaLoading: adminConsortiaLoading } = useConsortium();
   React.useEffect(() => {
+    if (adminConsortiaLoading) return;
+    let cancelled = false;
     const fetchAdminMitigationStats = async () => {
+      setAdminMitigationLoading(true);
       try {
-        // Fetch every consortium in the system — Admin has full visibility
-        const { consortiaService } = await import('@/lib/api/services/consortia');
-        const consortiaRes = await consortiaService.getConsortia();
-        const allConsortia = consortiaRes.data?.data ?? [];
-        const consortiumIds = allConsortia.map((c) => c._id).filter(Boolean);
-
-        if (consortiumIds.length > 0) {
-          const { mitigationTrackingService } = await import('@/lib/api/services/mitigationTracking');
-          const res = await mitigationTrackingService.getStatsByConsortia(consortiumIds);
-          if (res.data?.success) setAdminMitigationStats(res.data.data);
+        if (adminConsortiumIds.length === 0) {
+          if (!cancelled) setAdminMitigationStats(null);
+          return;
         }
+        const { mitigationTrackingService } = await import('@/lib/api/services/mitigationTracking');
+        const res = await mitigationTrackingService.getStatsByConsortia(adminConsortiumIds);
+        if (!cancelled) setAdminMitigationStats(res.data?.success ? res.data.data : null);
       } catch {
         // Non-critical — card will render with empty state
+        if (!cancelled) setAdminMitigationStats(null);
       } finally {
-        setAdminMitigationLoading(false);
+        if (!cancelled) setAdminMitigationLoading(false);
       }
     };
     fetchAdminMitigationStats();
-  }, []);
+    return () => { cancelled = true; };
+  }, [adminConsortiumIds, adminConsortiaLoading]);
 
   // Calculate analytics for admin dashboard
   const totalRisks = stats.systemOverview?.totalRisks || 0;
@@ -1588,24 +1592,35 @@ const FacilitatorDashboardContent = ({ stats, onDataChanged }: { stats: Facilita
   const upcomingMeetingItems = extra?.upcomingMeetingItems || [];
   const openRisk = (risk: { _id: string }) => setViewRisk(riskRecords.find((r: any) => r._id === risk._id) || risk);
 
+  // Follows the header consortium filter, limited to the facilitator's own consortia.
+  const { effectiveConsortiumIds: fConsortiumIds, consortiaLoading: fConsortiaLoading } = useConsortium();
+  const fScopedConsortiumIds = React.useMemo(() => {
+    const own = (fUser?.consortia as string[] | undefined) ?? [];
+    return fConsortiumIds.filter((id) => own.includes(id));
+  }, [fConsortiumIds, fUser?.consortia]);
   React.useEffect(() => {
+    if (fConsortiaLoading) return;
+    let cancelled = false;
     const fetchMitigationStats = async () => {
-      if (!fUser?.consortia || fUser.consortia.length === 0) {
-        setMitigationLoading(false);
-        return;
-      }
+      setMitigationLoading(true);
       try {
+        if (fScopedConsortiumIds.length === 0) {
+          if (!cancelled) setMitigationStats(null);
+          return;
+        }
         const { mitigationTrackingService } = await import('@/lib/api/services/mitigationTracking');
-        const res = await mitigationTrackingService.getStatsByConsortia(fUser.consortia as string[]);
-        if (res.data?.success) setMitigationStats(res.data.data);
+        const res = await mitigationTrackingService.getStatsByConsortia(fScopedConsortiumIds);
+        if (!cancelled) setMitigationStats(res.data?.success ? res.data.data : null);
       } catch {
         // Non-critical — dashboard still works without this
+        if (!cancelled) setMitigationStats(null);
       } finally {
-        setMitigationLoading(false);
+        if (!cancelled) setMitigationLoading(false);
       }
     };
     fetchMitigationStats();
-  }, [fUser?.consortia]);
+    return () => { cancelled = true; };
+  }, [fScopedConsortiumIds, fConsortiaLoading]);
 
   return (
     <div className="space-y-6">
@@ -1817,27 +1832,38 @@ const OrganizationDashboardContent = ({ stats, onDataChanged }: { stats: Dashboa
   const actionItemRecords = (stats as DashboardStatsWithAdditional).additionalData?.actionItemRecords || [];
   const [viewActionItem, setViewActionItem] = React.useState<any | null>(null);
 
+  // Follows the header consortium filter, limited to the user's own consortia.
+  const { effectiveConsortiumIds: orgConsortiumIds, consortiaLoading: orgConsortiaLoading } = useConsortium();
+  const orgScopedConsortiumIds = React.useMemo(() => {
+    const own = (orgUser?.consortia as string[] | undefined) ?? [];
+    return orgConsortiumIds.filter((id) => own.includes(id));
+  }, [orgConsortiumIds, orgUser?.consortia]);
   React.useEffect(() => {
+    if (orgConsortiaLoading) return;
+    let cancelled = false;
     const fetchOrgMitigationStats = async () => {
-      if (!orgUser?.consortia || orgUser.consortia.length === 0) {
-        setOrgMitigationLoading(false);
-        return;
-      }
+      setOrgMitigationLoading(true);
       try {
+        if (orgScopedConsortiumIds.length === 0) {
+          if (!cancelled) setOrgMitigationStats(null);
+          return;
+        }
         const { mitigationTrackingService } = await import('@/lib/api/services/mitigationTracking');
         // Scoped to this org specifically -- omitting organizationId here
         // pulled stats for every organization in the consortium, showing
         // e.g. "4 Not Started" for a user whose own org has none.
-        const res = await mitigationTrackingService.getStatsByConsortia(orgUser.consortia as string[], orgUser.organizationId);
-        if (res.data?.success) setOrgMitigationStats(res.data.data);
+        const res = await mitigationTrackingService.getStatsByConsortia(orgScopedConsortiumIds, orgUser?.organizationId);
+        if (!cancelled) setOrgMitigationStats(res.data?.success ? res.data.data : null);
       } catch {
         // Non-critical
+        if (!cancelled) setOrgMitigationStats(null);
       } finally {
-        setOrgMitigationLoading(false);
+        if (!cancelled) setOrgMitigationLoading(false);
       }
     };
     fetchOrgMitigationStats();
-  }, [orgUser?.consortia, orgUser?.organizationId]);
+    return () => { cancelled = true; };
+  }, [orgScopedConsortiumIds, orgConsortiaLoading, orgUser?.organizationId]);
 
   return (
     <div className="space-y-6">
