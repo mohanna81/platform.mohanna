@@ -153,7 +153,10 @@ export default function UserScopeBadges() {
               className="inline-flex items-center gap-1 text-[11px] font-medium bg-gray-100 text-gray-500 border border-gray-200 px-2 py-0.5 rounded-full"
             >
               {c.name} · Closed
-              {alreadyRequested ? (
+              {/* Reopen requests go through Facilitators only. */}
+              {user.role === 'Admin' || user.role === 'Super_user' ? null : user.role !== 'Facilitator' ? (
+                <span className="text-gray-400" title="Ask your consortium's Facilitator to request a reopen.">· Contact your Facilitator to reopen</span>
+              ) : alreadyRequested ? (
                 <span className="text-gray-400">· Requested</span>
               ) : (
                 <button

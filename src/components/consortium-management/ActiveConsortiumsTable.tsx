@@ -177,7 +177,8 @@ const ActiveConsortiaTable = ({ refreshKey }: ActiveConsortiaTableProps) => {
                       Edit
                     </button>
                   )}
-                  {!isAdmin && lifecycle.isExpired && (
+                  {/* Reopen requests go through Facilitators only -- Organization Users can't request one. */}
+                  {user?.role === 'Facilitator' && lifecycle.isExpired && (
                     alreadyRequested ? (
                       <span className="text-xs text-gray-400">Reopen requested</span>
                     ) : (
